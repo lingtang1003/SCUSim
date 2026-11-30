@@ -9,6 +9,7 @@
  *  D) 再点一次 → 收起
  *  E) 可以同时展开多个学期（互不干扰）
  *  F) 只有学期汇总、没有逐科记录的老存档：点了不展开，并给一句说明
+ *  G) 新开局还没有期末成绩：标题是静态文字、没有空列表、点击不报错（空列表报错回归）
  */
 import { readFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
@@ -234,6 +235,35 @@ check('D: 收起后 aria-expanded=false',
   check('F: 没有逐科记录时不展开', !!sub2 && !sub2.classList.contains('is-open'));
   check('F: 给出「没有逐科记录」的说明',
     !!sub2 && String(sub2.textContent).includes('没有逐科记录'), sub2 && sub2.textContent);
+}
+
+// G) 新开局还没有任何期末成绩：标题应为静态文字，点击不报错（空列表报错回归）
+{
+  const fresh = engine.newGame({
+    name: '新生', gender: '女', collegeId: 'cs',
+    attributes: { knowledge: 5, social: 5, health: 5, money: 5 },
+    tags: ['study_hard', 'gamer', 'chill'], seed: 11,
+  }, config, createRng(11)).state;
+  const rootEl3 = makeEl('div');
+  const app3 = createApp({ config, callbacks: {}, doc, appearance: 'm_short1' });
+  app3.mount(rootEl3, { hasSave: false });
+  app3.render(fresh, {});
+  const chip3 = rootEl3.querySelector('.vn-hud__name');
+  if (chip3) fire(chip3, 'click');
+  const head3 = rootEl3.querySelector('.vn-score__head');
+  check('G: 无成绩时仍显示「各学期成绩和绩点」标题',
+    !!head3 && String(head3.textContent).includes('各学期成绩'));
+  check('G: 标题是不可点的静态文字，不是 button',
+    !!head3 && head3.classList.contains('vn-score__head--static')
+      && String(head3.tagName).toLowerCase() !== 'button',
+    head3 && head3.tagName + '/' + head3.className);
+  check('G: 不创建空的成绩列表', !rootEl3.querySelector('.vn-score__list'));
+  const empty3 = rootEl3.querySelector('.vn-score__empty');
+  check('G: 显示「还没有期末成绩记录。」',
+    !!empty3 && String(empty3.textContent).includes('还没有期末成绩记录'));
+  let threw = false;
+  try { if (head3) fire(head3, 'click'); } catch (e) { threw = true; }
+  check('G: 点击标题不抛 TypeError（空列表报错已修复）', !threw);
 }
 
 console.log(`\n总计 ${pass + failures.length} 项，PASS ${pass}，FAIL ${failures.length}`);

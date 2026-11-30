@@ -2672,24 +2672,30 @@ export function createApp(ctx) {
         cell('挂科', failed + ' 门'),
       ]),
       h('div', { class: 'vn-score' }, [
-        h('button', {
-          class: 'vn-score__head',
-          type: 'button',
-          'aria-expanded': 'false',
-          onclick: (e) => {
-            const btn = e && e.currentTarget;
-            const list = listEl;
-            const open = list.className.indexOf('is-collapsed') >= 0;
-            list.className = 'vn-score__list' + (open ? '' : ' is-collapsed');
-            if (btn) {
-              btn.className = 'vn-score__head' + (open ? ' is-open' : '');
-              btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-            }
-          },
-        }, [
-          h('span', {}, ['各学期成绩和绩点']),
-          h('span', { class: 'vn-score__arrow' }, ['▼']),
-        ]),
+        // 还没有期末成绩时渲染成静态标题：既不会点到一个不存在的列表，也不留「点了没反应」的按钮
+        semesterList.length
+          ? h('button', {
+              class: 'vn-score__head',
+              type: 'button',
+              'aria-expanded': 'false',
+              onclick: (e) => {
+                const btn = e && e.currentTarget;
+                const list = listEl;
+                if (!list) return;
+                const open = list.className.indexOf('is-collapsed') >= 0;
+                list.className = 'vn-score__list' + (open ? '' : ' is-collapsed');
+                if (btn) {
+                  btn.className = 'vn-score__head' + (open ? ' is-open' : '');
+                  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                }
+              },
+            }, [
+              h('span', {}, ['各学期成绩和绩点']),
+              h('span', { class: 'vn-score__arrow' }, ['▼']),
+            ])
+          : h('div', { class: 'vn-score__head vn-score__head--static' }, [
+              '各学期成绩和绩点',
+            ]),
         semesterList.length
           ? (listEl = h('div', { class: 'vn-score__list is-collapsed' }, semesterList.map((it) => {
               // 逐科成绩容器（默认收起；点学期行展开）
