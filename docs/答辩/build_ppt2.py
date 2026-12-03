@@ -15,7 +15,7 @@ from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
 from pptx.oxml.ns import qn
 from lxml import etree
 
-OUT = r"D:\My_projects\SCUSim\docs\答辩\SCUSim_小组汇报_v2.pptx"
+OUT = r"D:\My_projects\SCUSim\docs\答辩\SCUSim_小组汇报_v3.pptx"
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
 RED = RGBColor(0xB3, 0x12, 0x1A)
@@ -655,49 +655,86 @@ def build():
     notes(s, '等价类图：每个模块是命名空间，state 用参数显式传递。engine 依赖三个规则模块，storage 只被 main 调用。')
 
     # ---------------- 16 ER 图 ----------------
-    s = d.new('04 详细设计', '数据模型：实体关系图（ER）', '存档是“一棵树 + 一组外键”：一局一份 GameState，跨实体只存配置 id')
-    def ent(x, y, w, h, name, attrs, fill=PAPER, line=RED):
-        rect(s, x, y, w, h, fill=fill, line=line, radius=0.04, lw=1.4)
-        text(s, x + 0.10, y + 0.06, w - 0.20, 0.30, name, size=12.5, bold=True, color=INK, align=PP_ALIGN.CENTER)
-        link(s, x, y + 0.38, x + w, y + 0.38, color=RED_LINE, lw=1.0, arrow=False)
-        for i, a in enumerate(attrs):
-            text(s, x + 0.10, y + 0.42 + i * 0.24, w - 0.20, 0.24, a, size=10.5, color=INK2, font=FONT_EN)
-    # 根
-    ent(4.95, 1.66, 3.45, 1.28, 'GameState（一局一份）',
-        ['PK turn · actionPoints', 'seed · rngState · version', 'endingId · log[]'])
-    # 主总线
-    link(s, 6.67, 2.94, 6.67, 3.06, color=RED, lw=1.8, arrow=False)
-    link(s, 1.45, 3.06, 12.15, 3.06, color=RED, lw=1.8, arrow=False)
-    kids = [('player', ['PK name · gender', 'FK collegeId', 'attrs × 4', 'FK tags[3]'], 1.45, 2.10),
-            ('academics', ['FK semester', 'subjectProgress{}', 'semesters[] · gpa', 'thesis'], 3.75, 2.40),
-            ('relations / storylines', ['PK charId', 'affinity · stage', 'storylines[id].step', 'status'], 6.45, 2.55),
-            ('pendingEvent', ['FK eventId', 'options[]', 'createdTurn', 'resolved'], 9.25, 2.30)]
-    for name, attrs, x, w in kids:
-        ent(x, 3.10, w, 1.44, name, attrs)
-        cx = x + w / 2
-        link(s, cx, 3.06, cx, 3.18, color=RED, lw=1.6)
-        text(s, cx + 0.06, 3.04, 0.40, 0.22, '1', size=10.5, bold=True, color=RED)
-        text(s, cx + 0.06, 3.18, 0.40, 0.22, 'N' if name in ('relations / storylines', 'academics') else '1',
-             size=10.5, bold=True, color=RED)
-    # 产物
-    ent(1.45, 4.92, 3.10, 1.06, '结局图鉴（localStorage）', ['PK endingId', 'unlockedAt · subs[]'])
-    ent(4.95, 4.92, 3.45, 1.06, '.scusim 存档文件', ['format: "scusim" · version: 1', 'savedAt · state: GameState'])
-    link(s, 6.67, 4.56, 6.67, 4.90, color=INK3, lw=1.4, dash=True)
-    text(s, 6.76, 4.58, 2.0, 0.22, '导出 / 序列化', size=10, color=INK3)
-    link(s, 3.00, 4.56, 3.00, 4.90, color=INK3, lw=1.4, dash=True)
-    text(s, 3.10, 4.58, 2.4, 0.22, '写入 localStorage', size=10, color=INK3)
-    # 配置外键总线
-    rect(s, 0.85, 6.16, 12.05, 0.62, fill=CARD, line=RED, radius=0.06)
-    text(s, 1.05, 6.30, 11.6, 0.34,
-         'config/*.json：colleges · tags · characters · events · courses · endings（10 份，13,593 行）—— 存档只存 id，不改配置',
-         size=12, color=INK2)
-    for x in (1.18, 4.72, 8.58, 10.40):
-        link(s, x, 4.54, x, 6.14, color=INK3, lw=1.1, dash=True)
-    text(s, 1.24, 5.98, 0.52, 0.22, 'FK', size=10, bold=True, color=RED)
-    text(s, 4.78, 5.98, 0.52, 0.22, 'FK', size=10, bold=True, color=RED)
-    text(s, 8.64, 5.98, 0.52, 0.22, 'FK', size=10, bold=True, color=RED)
-    notes(s, 'ER 分三层：GameState 是根；player / academics / relations / pendingEvent 是子实体；'
-             '图鉴与 .scusim 是序列化产物；最下面是配置表，只通过 id 关联。')
+    s = d.new('04 详细设计', '数据模型：实体关系图（ER）', '三层结构：存档（根）→ 子实体（1 : N）→ 配置表（外键引用，只读）')
+
+    def crow(x, y, color=RED):
+        """实体端的鸦爪标记（表示“多”）。"""
+        for dy in (-0.10, 0.0, 0.10):
+            link(s, x, y, x - 0.13, y + dy, color=color, lw=1.3, arrow=False)
+
+    def entity(x, y, w, h, title, rows, fill=PAPER, head_fill=CARD):
+        rect(s, x, y, w, h, fill=fill, line=RED, radius=0.03, lw=1.4)
+        rect(s, x, y, w, 0.34, fill=head_fill, line=None, radius=0.03)
+        text(s, x + 0.10, y + 0.05, w - 0.20, 0.26, title, size=12.5, bold=True, color=INK, align=PP_ALIGN.CENTER)
+        link(s, x, y + 0.34, x + w, y + 0.34, color=RED, lw=1.2, arrow=False)
+        for k, r in enumerate(rows):
+            text(s, x + 0.12, y + 0.40 + k * 0.19, w - 0.24, 0.19, r, size=9.5, color=INK2, font=FONT_EN)
+
+    text(s, 0.95, 1.58, 3.4, 0.22, '① 存档（根 · 一局一份）', size=11, bold=True, color=RED)
+    text(s, 4.32, 1.58, 3.4, 0.22, '② 子实体（1 : N / 0..1）', size=11, bold=True, color=RED)
+    text(s, 8.05, 1.58, 4.4, 0.22, '③ 配置表（只读 · 外键引用）', size=11, bold=True, color=RED)
+
+    # ① 根实体
+    entity(0.95, 2.97, 2.45, 1.26, '存档 GameState',
+           ['PK  turn · actionPoints', 'seed · rngState', 'endingId · log[]'],
+           fill=RED_SOFT, head_fill=RED_SOFT)
+    text(s, 0.95, 4.38, 2.45, 0.52, '一局 = 40 回合\n每回合 4 个行动点', size=10, color=INK3, line=1.3)
+
+    # 主干 + 分支
+    link(s, 3.42, 3.60, 3.74, 3.60, color=RED, lw=2.0, arrow=False)
+    link(s, 3.74, 2.24, 3.74, 6.24, color=RED, lw=2.0, arrow=False)
+    text(s, 3.44, 3.30, 0.26, 0.24, '1', size=10.5, bold=True, color=RED)
+    kids = [
+        ('玩家 player', ['PK  name · gender', 'FK  collegeId · tags[3]'], '1', 2.24, False),
+        ('学业档案 academics', ['semesters[] · gpa', 'thesis · failedCourses'], '1', 3.24, False),
+        ('角色关系 relations', ['PK  charId → 角色', 'affinity · stage · met'], 'N', 4.24, True),
+        ('剧情线 storylines', ['PK  lineId → 剧情', 'step · status'], 'N', 5.24, True),
+        ('待结算事件 pendingEvent', ['FK  eventId → 事件', 'options[] · resolved'], '0..1', 6.24, False),
+    ]
+    for title, rows, card, cy, many in kids:
+        y = cy - 0.42
+        link(s, 3.74, cy, 4.28, cy, color=RED, lw=1.6)
+        if many:
+            crow(4.30, cy)
+        entity(4.32, y, 2.80, 0.84, title, rows)
+        text(s, 3.86, cy - 0.24, 0.40, 0.22, card, size=10.5, bold=True, color=RED, align=PP_ALIGN.CENTER)
+
+    # 外键总线 → ③
+    for cy in (2.24, 3.24, 4.24, 5.24, 6.24):
+        link(s, 7.14, cy, 7.38, cy, color=INK3, lw=1.1, dash=True)
+    link(s, 7.38, 2.24, 7.38, 6.24, color=INK3, lw=1.1, dash=True)
+    link(s, 7.38, 4.24, 8.02, 4.24, color=INK3, lw=1.3, dash=True)
+    text(s, 7.44, 3.96, 0.56, 0.22, 'FK', size=10, bold=True, color=INK3)
+
+    # ③ 配置表面板
+    rect(s, 8.05, 1.84, 4.55, 3.94, fill=CARD, line=RED, radius=0.04)
+    text(s, 8.25, 1.94, 4.2, 0.28, 'config/*.json（10 份 · 13,593 行）', size=12.5, bold=True, color=INK)
+    link(s, 8.25, 2.30, 12.40, 2.30, color=RED_LINE, lw=1.0, arrow=False)
+    cfg = [('events.json', '241 条事件（4 固定 + 237 随机）'),
+           ('courses.json', '212 门课（8 学期 · 公共 + 专业）'),
+           ('characters.json', '6 角色 · 12 条剧情线'),
+           ('colleges.json', '8 个学院 · 事件偏置'),
+           ('tags.json', '12 个性格标签 · 权重修正'),
+           ('endings.json', '19 个结局 · 判定条件')]
+    for k, (fname, desc) in enumerate(cfg):
+        y = 2.42 + k * 0.54
+        text(s, 8.25, y, 1.60, 0.26, fname, size=10.2, bold=True, color=BLUE, font=FONT_EN)
+        text(s, 9.95, y, 2.55, 0.26, desc, size=10, color=INK2)
+    text(s, 8.25, 5.56, 4.2, 0.22, '— 只读；存档只存 id，改配置不改存档 —', size=9.8, color=INK3, align=PP_ALIGN.CENTER)
+
+    # 图例 + 脚注
+    rect(s, 0.95, 6.86, 0.34, 0.20, fill=RED_SOFT, line=RED, radius=0.05, lw=1.0)
+    text(s, 1.36, 6.86, 0.8, 0.20, '实体', size=10, color=INK2)
+    text(s, 2.06, 6.84, 0.24, 0.22, '1', size=10.5, bold=True, color=RED)
+    text(s, 2.28, 6.86, 0.24, 0.20, '/', size=10, color=INK3)
+    text(s, 2.40, 6.84, 0.28, 0.22, 'N', size=10.5, bold=True, color=RED)
+    text(s, 2.72, 6.86, 0.8, 0.20, '基数', size=10, color=INK2)
+    link(s, 3.30, 6.96, 3.66, 6.96, color=INK3, lw=1.1, dash=True, arrow=False)
+    text(s, 3.72, 6.86, 1.5, 0.20, '外键引用', size=10, color=INK2)
+    text(s, 5.30, 6.86, 6.2, 0.20, 'PK 主键 · FK 外键 · 图鉴与 .scusim 是存档的序列化产物（不在 ER 内）',
+         size=9.5, color=INK3)
+    notes(s, 'ER 图分三层：存档是根（一局一份）；玩家 / 学业档案 / 角色关系 / 剧情线 / 待结算事件是子实体（1:N 或 0..1）；'
+             '右侧是只读配置表，通过外键 id 引用。图鉴与 .scusim 是序列化产物，不画进 ER。')
 
     # ---------------- 17 存档结构 ----------------
     s = d.new('04 详细设计', '数据字典：存档关键字段与不变量', '12 个核心字段撑起整局；其中 4 个不变量由校验和测试守住')
