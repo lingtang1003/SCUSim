@@ -268,18 +268,44 @@ const KNEG = Number.isFinite(Number(RULES.neglect.amounts && RULES.neglect.amoun
 }
 
 // ---------------------------------------------------------------------------
-// G) 学识归零 = 退学，直接触发「学业警示」结局
+// G) 学识归零 = 中途退学：未读满四年直接触发「中途退学」结局
 // ---------------------------------------------------------------------------
 {
   const { s, rng } = boot({ knowledge: 4, social: 8, health: 8, money: 0 });
   s.player.attributes.knowledge = 0;
   const r = advance(s, baseConfig, rng);
-  const want = (baseConfig.balance.dropout && baseConfig.balance.dropout.endingId) || 'ending_warning';
+  const want = (baseConfig.balance.dropout && baseConfig.balance.dropout.endingId) || 'ending_expelled';
   check('G: 学识归零 → 立即结束本局', r.ok === true && r.endingId === want,
     JSON.stringify({ ok: r.ok, endingId: r.endingId }));
-  check('G: state.endingId 被写成学业警示', s.endingId === want, String(s.endingId));
+  check('G: state.endingId 被写成「中途退学」', s.endingId === 'ending_expelled', String(s.endingId));
   check('G: 退学这一步不再生成事件', !s.pendingEvent, JSON.stringify(s.pendingEvent));
   check('G: 退学写进履历', (s.history || []).some((h) => h.type === 'dropout'));
+  check('G: 置位 expelled flag（结局条件靠它）', s.player.flags && s.player.flags.expelled === 'true',
+    JSON.stringify(s.player && s.player.flags));
+}
+{
+  // 结局图鉴里确实有这条，且格式与其它结局一致
+  const list = (baseConfig.endings && baseConfig.endings.list) || [];
+  const expelled = list.find((e) => e.id === 'ending_expelled');
+  check('G: 图鉴里有「中途退学」结局', !!expelled && expelled.name === '中途退学',
+    expelled ? expelled.name : 'missing');
+  check('G: 它有和别的结局一样的字段（name/priority/desc/condition）',
+    !!expelled && Number.isFinite(expelled.priority) && !!expelled.desc && !!expelled.condition,
+    JSON.stringify(expelled));
+  check('G: priority 排在「学业警示」之后、「平凡四年」之前',
+    !!expelled && expelled.priority > 18 && expelled.priority < 99, expelled ? String(expelled.priority) : '');
+  check('G: 「学业警示」仍在图鉴里（没被顶掉）',
+    list.some((e) => e.id === 'ending_warning' && e.name === '学业警示'));
+}
+{
+  // 只有「未读满四年」才按退学处理：读满四年后的结算不再触发中途退学
+  const { s, rng } = boot({ knowledge: 8, social: 6, health: 6, money: 0 });
+  s.player.attributes.knowledge = 0;
+  s.turn = (baseConfig.balance.turns || 40) + 1;
+  const r = advance(s, baseConfig, rng);
+  check('G: 读满四年后学识归零不再判退学',
+    r.endingId !== 'ending_expelled' && s.endingId !== 'ending_expelled',
+    JSON.stringify({ endingId: r.endingId, stateEnding: s.endingId }));
 }
 {
   const { s, rng } = boot({ knowledge: 8, social: 6, health: 6, money: 0 });

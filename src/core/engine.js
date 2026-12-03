@@ -700,7 +700,10 @@ export function advance(state, config, rng) {
     ? rhythm.checkDropout(state, config)
     : { ended: false };
   if (dropout.ended) {
-    const id = dropout.endingId || 'ending_warning';
+    const id = dropout.endingId || 'ending_expelled';
+    // 给结局判定留痕：endings.json 里 ending_expelled 的条件就是读这个 flag
+    if (!state.player.flags) state.player.flags = {};
+    state.player.flags.expelled = 'true';
     if (dropout.message) {
       pushLog(state, `退学：${dropout.message}`, config);
       pushHistory(state, { type: 'dropout', text: dropout.message }, config);
