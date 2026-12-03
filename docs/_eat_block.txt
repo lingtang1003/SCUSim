@@ -1,0 +1,34 @@
+ 122|   const attrs = state.player.attributes || {};
+ 123|   const w = ensureWeekly(state, config);
+ 124|   const ended = Number(endedTurn) || 0;
+ 125| 
+ 126|   // 1) 这一周没吃饭 → 扣健康（同一周吃过就不再罚）
+ 127|   const eat = rules.eat;
+ 128|   if (eat) {
+ 129|     const penalty = num(eat.healthPenalty, 15);
+ 130|     const ate = Number(w.lastEatTurn) === ended;
+ 131|     if (!ate && penalty > 0) {
+ 132|       const before = Number(attrs.health) || 0;
+ 133|       attrs.health = Math.max(0, before - penalty);
+ 134|       const applied = before - attrs.health;
+ 135|       out.eatPenalty = applied;
+ 136|       if (applied > 0) {
+ 137|         out.notices.push({
+ 138|           type: 'eat',
+ 139|           tone: 'warning',
+ 140|           text: `${eat.message || '这周没好好吃饭'}：健康 −${applied}`,
+ 141|         });
+ 142|       }
+ 143|     }
+ 144|   }
+ 145| 
+ 146|   // 2) 每周固定开销（先扣固定开销，再发生活费，顺序固定便于对账）
+ 147|   const fee = rules.fee;
+ 148|   if (fee) {
+ 149|     const amount = num(fee.amount, 0);
+ 150|     if (amount > 0) {
+ 151|       attrs.money = (Number(attrs.money) || 0) - amount;
+ 152|       out.fee = amount;
+ 153|       out.notices.push({
+ 154|         type: 'fee',
+ 155|         tone: 'info',

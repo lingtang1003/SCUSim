@@ -123,21 +123,25 @@ export function applyWeeklyRules(state, config, endedTurn) {
   const w = ensureWeekly(state, config);
   const ended = Number(endedTurn) || 0;
 
-  // 1) 这一周没吃饭 → 扣健康（同一周吃过就不再罚）
+  // 1) 连续 graceTurns 周（默认 2 周 = 8 个行动点）没吃饭 → 扣健康；扣完重新计时
   const eat = rules.eat;
   if (eat) {
     const penalty = num(eat.healthPenalty, 15);
-    const ate = Number(w.lastEatTurn) === ended;
-    if (!ate && penalty > 0) {
+    const grace = Math.max(1, num(eat.graceTurns, 2));
+    const last = Number(w.lastEatTurn) || 0;
+    const idle = ended - last;
+    if (penalty > 0 && idle >= grace) {
       const before = Number(attrs.health) || 0;
       attrs.health = Math.max(0, before - penalty);
       const applied = before - attrs.health;
       out.eatPenalty = applied;
+      // 重新计时：从这次结算开始算下一轮窗口，避免之后每周都扣
+      w.lastEatTurn = ended;
       if (applied > 0) {
         out.notices.push({
           type: 'eat',
           tone: 'warning',
-          text: `${eat.message || '这周没好好吃饭'}：健康 −${applied}`,
+          text: `${eat.message || '连续两周没好好吃饭'}（${idle} 周 / ${idle * 4} 个行动点）：健康 −${applied}`,
         });
       }
     }

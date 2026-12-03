@@ -244,6 +244,7 @@
       "message": "本周固定开销"
     },
     "eat": {
+      "note": "连续 graceTurns 周（默认 2 周 = 8 个行动点）一次饭都没吃，才在当次结算后扣健康；扣完重新计时，不会每周连扣。",
       "actions": [
         "eat"
       ],
@@ -252,8 +253,9 @@
         "wj_canteen",
         "street"
       ],
+      "graceTurns": 2,
       "healthPenalty": 15,
-      "message": "这周一顿正经饭都没吃，身体垮了"
+      "message": "连续两周（8 个行动点）没吃饭，身体垮了"
     },
     "allowance": {
       "everyTurns": 4,

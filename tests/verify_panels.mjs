@@ -216,8 +216,9 @@ app.render(state, {});
     chipOf({ attrs: { knowledge: 40, health: 40, social: 40, money: -20 } }).includes('钱包见底'));
   check('E: 社交 <30 → 好感 −20 提醒',
     chipOf({ attrs: { knowledge: 40, health: 40, social: 25, money: 100 } }).includes('角色好感'));
-  check('E: 这周没吃饭 → 吃饭提醒',
-    chipOf({ attrs: { knowledge: 40, health: 40, social: 40, money: 100 }, weekly: { lastEatTurn: 0 } })
+  // 吃饭提示已下线：HUD 不再常驻「这周还没吃饭」，改由两周结算后的 toast 提示
+  check('E: HUD 不再常驻「这周还没吃饭」提醒',
+    !chipOf({ attrs: { knowledge: 40, health: 40, social: 40, money: 100 }, weekly: { lastEatTurn: 0 } })
       .includes('还没吃饭'));
   check('E: 状态都好时不显示提醒',
     (() => {

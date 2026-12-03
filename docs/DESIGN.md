@@ -211,8 +211,10 @@ HUD 左侧胶囊组里多了一枚按需出现的红色胶囊 `.vn-chip--warn`�
 | 3 | 社交 < `socialRules.scarcity.below`（20） | `💬 社交 N · 见不到可攻略角色` |
 | 4 | 金钱 < 0 | `💰 钱包见底 · 这周只能兼职` |
 | 5 | 社交 < `socialRules.affinity.below`（30） | `💬 社交 N · 角色好感 −20` |
-| 6 | 这周还没吃饭（`player.weekly.lastEatTurn !== turn`） | `🍚 这周还没吃饭` |
 | — | 都不满足 | 不渲染 |
+
+> 吃饭不再进 HUD：改为**连续两周（8 个行动点）没吃饭**才在当次结算后扣健康 −15，并只用一条结算 toast 提示
+> （`weeklyRules.eat.graceTurns = 2`，扣完重新计时）。
 
 规则本身在 `balance.weeklyRules` / `dropout` / `healthZeroRule` / `socialRules`，实现在 `src/core/rhythm.js`
 （每周固定开销、吃饭、生活费、负债锁行动、健康归零只许加健康、两周一档属性荒废、学识归零退学、
