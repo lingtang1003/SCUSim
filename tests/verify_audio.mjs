@@ -107,7 +107,7 @@ eq('音效不循环', made[1].loop, false);
 eq('音效路径正确', made[1].src, 'assets/audio/sfx/click.wav');
 
 withAudio.playSfx('toast');
-eq('toast 音量按系数压低', Math.round(made[2].volume * 100) / 100, 0.32);
+eq('toast 音量按系数压低', Math.round(made[2].volume * 100) / 100, 0.21);
 eq('toast 路径正确', made[2].src, 'assets/audio/sfx/toast.wav');
 
 withAudio.setMuted(true);
@@ -201,6 +201,59 @@ try {
 }
 eq('无 doc 时被拦不抛错', noDocThrew, false);
 ok('无 doc 时仍能正常播放', (() => { noDoc.playBgm('campus'); return noDoc.getState().playing === 'campus'; })());
+
+// 13) 页面隐藏暂停 / 回前台恢复（visibilitychange）
+const visHandlers = {};
+const visDoc = {
+  hidden: false,
+  addEventListener(type, fn) { (visHandlers[type] || (visHandlers[type] = [])).push(fn); },
+  removeEventListener() {},
+};
+const visMade = [];
+class VisAudio {
+  constructor(src) {
+    this.src = src;
+    this.volume = 1;
+    this.loop = false;
+    this.paused = true;
+    this.calls = 0;
+    visMade.push(this);
+  }
+  play() { this.calls += 1; this.paused = false; return { catch() {} }; }
+  pause() { this.paused = true; }
+}
+const visAudio = createAudio({ Audio: VisAudio, doc: visDoc });
+ok('创建时挂了 visibilitychange 监听', (visHandlers.visibilitychange || []).length === 1);
+visAudio.playBgm('theme');
+eq('初始在播放', visMade[0].paused, false);
+// 切后台：应暂停
+visDoc.hidden = true;
+visHandlers.visibilitychange[0]();
+eq('隐藏后 BGM 暂停', visMade[0].paused, true);
+// 多触发一次不应有副作用
+visHandlers.visibilitychange[0]();
+eq('重复隐藏仍暂停', visMade[0].paused, true);
+// 回前台：应恢复播放，且不新建元素
+visDoc.hidden = false;
+visHandlers.visibilitychange[0]();
+eq('回前台后 BGM 恢复', visMade[0].paused, false);
+eq('恢复不重建元素', visMade.length, 1);
+// 回到后台再切曲：新曲先不响，等回前台才播
+visDoc.hidden = true;
+visHandlers.visibilitychange[0]();
+visAudio.playBgm('autumn');
+eq('后台切曲先不播放', visMade[1].paused, true);
+ok('后台切曲已建好元素', visMade.length === 2 && visMade[1].src === 'assets/audio/bgm/autumn.mp3');
+visDoc.hidden = false;
+visHandlers.visibilitychange[0]();
+eq('回前台后新曲开始播放', visMade[1].paused, false);
+// stopBgm 后回前台不应误播
+visAudio.stopBgm();
+visDoc.hidden = true;
+visHandlers.visibilitychange[0]();
+visDoc.hidden = false;
+visHandlers.visibilitychange[0]();
+eq('stopBgm 后回前台不误播', visMade.length, 2);
 
 console.log(rows.join('\n'));
 console.log('\n总计 ' + (pass + fail) + ' 项，PASS ' + pass + '，FAIL ' + fail);

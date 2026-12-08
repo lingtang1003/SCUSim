@@ -7,6 +7,7 @@
  *  - 资源文件还没放进来时（或没装音频设备）全部静默降级：不报错、不影响游戏。
  *  - 自动播放策略：页面刚加载时浏览器会拦下有声播放；被拦时记住目标曲子，
  *    在首次用户手势（pointerdown / keydown）时补播，绕开去重重新播放当前该响的那首。
+ *  - 页面最小化/切后台（visibilitychange）时暂停 BGM，回到前台再恢复。
  *
  * 资源约定（把文件按下面的名字放进对应目录即可自动生效）：
  *   assets/audio/bgm/theme.mp3     标题页
@@ -53,7 +54,7 @@ const SFX_TRACKS = {
 
 /** 单个音效的音量系数（乘在 sfx 音量上），用来压低偏刺耳/偏响的音；未列出的按 1 处理。 */
 const SFX_GAIN = {
-  toast: 0.45, // 提示音偏尖，压到约一半
+  toast: 0.3, // 提示音偏尖，压低到三成
 };
 
 const DEFAULT_VOLUME = { bgm: 0.6, sfx: 0.8 };
@@ -85,6 +86,7 @@ export function createAudio(ctx) {
   let pendingUnlock = false;// 有播放被自动播放策略拦下，等待首次用户手势
   let unlockBound = false;  // 是否已挂首次手势补播监听
   let onUnlockGesture = null;
+  let pausedByHidden = false; // 是否因页面最小化/切后台而暂停（只在恢复时据此恢复）
 
   function canPlay() {
     return !!AudioCtor && (muted ? false : true);
@@ -129,6 +131,34 @@ export function createAudio(ctx) {
     doc.addEventListener('keydown', onUnlockGesture, true);
   }
 
+  /** 页面最小化/切后台时暂停 BGM，回到前台再恢复；只影响当前这首，不动解锁补播状态。 */
+  function bindVisibility() {
+    if (!doc || typeof doc.addEventListener !== 'function') return;
+    doc.addEventListener('visibilitychange', () => {
+      if (!bgmEl) return; // 没有在播的曲子，无需处理
+      const hidden = typeof doc.hidden === 'boolean' ? doc.hidden : false;
+      if (hidden) {
+        if (!bgmEl.paused) {
+          try {
+            bgmEl.pause();
+          } catch {
+            /* 静默 */
+          }
+        }
+        pausedByHidden = true;
+      } else if (pausedByHidden) {
+        pausedByHidden = false;
+        try {
+          const p = bgmEl.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {
+          /* 静默 */
+        }
+      }
+    });
+  }
+  bindVisibility();
+
   function startBgm(key, force) {
     if (!force && bgmName === key && bgmEl) return;
     stopBgm();
@@ -136,6 +166,11 @@ export function createAudio(ctx) {
     bgmEl = makeEl(BGM_DIR + BGM_TRACKS[key], true, effective('bgm'));
     if (!bgmEl) return;
     const el = bgmEl;
+    // 页面在后台时切曲：建好元素但先不响，等回到前台再恢复
+    if (doc && typeof doc.hidden === 'boolean' && doc.hidden) {
+      pausedByHidden = true;
+      return;
+    }
     try {
       const p = el.play();
       if (p && typeof p.catch === 'function') {
@@ -170,6 +205,7 @@ export function createAudio(ctx) {
     bgmEl = null;
     bgmName = '';
     pendingUnlock = false;
+    pausedByHidden = false;
   }
 
   function playSfx(name) {
