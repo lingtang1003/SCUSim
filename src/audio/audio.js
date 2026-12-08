@@ -51,6 +51,11 @@ const SFX_TRACKS = {
   expense: 'expense.mp3',  // 固定开销扣除
 };
 
+/** 单个音效的音量系数（乘在 sfx 音量上），用来压低偏刺耳/偏响的音；未列出的按 1 处理。 */
+const SFX_GAIN = {
+  toast: 0.45, // 提示音偏尖，压到约一半
+};
+
 const DEFAULT_VOLUME = { bgm: 0.6, sfx: 0.8 };
 
 function clamp01(v, fallback) {
@@ -170,7 +175,8 @@ export function createAudio(ctx) {
   function playSfx(name) {
     const key = SFX_TRACKS[name] ? name : 'click';
     if (!canPlay()) return;
-    const el = makeEl(SFX_DIR + SFX_TRACKS[key], false, effective('sfx'));
+    const gain = SFX_GAIN[key] != null ? SFX_GAIN[key] : 1;
+    const el = makeEl(SFX_DIR + SFX_TRACKS[key], false, effective('sfx') * gain);
     if (!el) return;
     try {
       const p = el.play();

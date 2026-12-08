@@ -106,6 +106,10 @@ eq('音效音量', made[1].volume, 0.7);
 eq('音效不循环', made[1].loop, false);
 eq('音效路径正确', made[1].src, 'assets/audio/sfx/click.wav');
 
+withAudio.playSfx('toast');
+eq('toast 音量按系数压低', Math.round(made[2].volume * 100) / 100, 0.32);
+eq('toast 路径正确', made[2].src, 'assets/audio/sfx/toast.wav');
+
 withAudio.setMuted(true);
 eq('静音后 BGM 音量为 0', made[0].volume, 0);
 
