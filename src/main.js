@@ -243,8 +243,10 @@ function bgmForTurn(turn) {
   }
 
   function toast(msg, kind) {
-    if (app && typeof app.showToast === 'function') app.showToast(msg, kind);
-    else if (app && typeof app.showError === 'function' && kind === 'danger') app.showError(msg);
+    if (app && typeof app.showToast === 'function') {
+      audio.playSfx('toast');
+      app.showToast(msg, kind);
+    } else if (app && typeof app.showError === 'function' && kind === 'danger') app.showError(msg);
   }
 
   // ---------------- 回调：新游戏 ----------------
