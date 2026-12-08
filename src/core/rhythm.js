@@ -229,7 +229,7 @@ export function blockedByZeroHealth(state, action, config) {
 }
 
 /**
- * 学识归零 = 中途退学（未读满四年才触发）：直接把结局定死。
+ * 学识归零 = 未读满四年就被退学（触发「学业警示」）：直接把结局定死。
  * 读满四年（state.turn > balance.turns）后不再按退学处理，交给正常的期末结算。
  * @returns {{ ended: boolean, endingId?: string, message?: string }}
  */
@@ -244,7 +244,7 @@ export function checkDropout(state, config) {
   const value = Number(state.player.attributes && state.player.attributes[attr]) || 0;
   const atMost = Number.isFinite(Number(cfg.atMost)) ? Number(cfg.atMost) : 0;
   if (value > atMost) return { ended: false };
-  const endingId = cfg.endingId || 'ending_expelled';
+  const endingId = cfg.endingId || 'ending_warning';
   state.endingId = endingId;
   return { ended: true, endingId, message: cfg.message || '学识归零，被退学' };
 }

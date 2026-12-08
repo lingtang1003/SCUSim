@@ -215,10 +215,10 @@
   },
   "idleDecay": null,
   "dropout": {
-    "note": "学识归零 = 中途退学：未读满四年（turn ≤ turns）时直接触发 ending_expelled，不再等到第 40 回合；读满四年后的结算不再按退学处理",
+    "note": "学识归零 = 未读满四年就被退学：直接触发 ending_warning（学业警示），不再等到第 40 回合；读满四年后的结算不再按退学处理",
     "attribute": "knowledge",
     "atMost": 0,
-    "endingId": "ending_expelled",
+    "endingId": "ending_warning",
     "message": "学识掉到 0，学校按退学处理"
   },
   "healthZeroRule": {

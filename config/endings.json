@@ -117,15 +117,10 @@
       ] }
     },
     {
-      "id": "ending_expelled", "name": "中途退学", "priority": 19,
-      "desc": "行李比来时还轻。宿舍楼下贴着下学期的课表，已经与你无关了。",
-      "condition": { "type": "flagEquals", "key": "expelled", "value": "true" }
-    },
-    {
       "id": "ending_ordinary", "name": "平凡四年", "priority": 99,
       "desc": "没有惊天动地，但这是独属于你的四年。",
       "condition": { "type": "default" }
     }
   ],
-  "note": "priority 越小越优先（balance.endingPriorityOrder = 'asc'）。角色线结局 1–12 优先于属性结局 13–18；ending_expelled（19）只在「学识归零、未读满四年」时由 balance.dropout 直接指定，正常结算永远命中不了；lineStatus 判定这条线是否走完（done / broken / idle），relationAtLeast 判定好感。"
+  "note": "priority 越小越优先（balance.endingPriorityOrder = 'asc'）。角色线结局 1–12 优先于属性结局 13–18；ending_warning（学业警示）有两个入口：毕业判定时「总绩点 < 2.0」，以及 balance.dropout 指定的「学识归零且未读满四年」；lineStatus 判定这条线是否走完（done / broken / idle），relationAtLeast 判定好感。"
 }
