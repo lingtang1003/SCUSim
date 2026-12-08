@@ -17,6 +17,8 @@
  *   assets/audio/sfx/toast.wav     提示音
  *   assets/audio/sfx/bell.wav      进入下一周
  *   assets/audio/sfx/firework.wav  结局
+ *   assets/audio/sfx/income.mp3    生活费到账
+ *   assets/audio/sfx/expense.mp3   固定开销扣除
  *
  * 缺哪个文件，就只是那一个音不响，其余照常。
  */
@@ -43,6 +45,8 @@ const SFX_TRACKS = {
   toast: 'toast.wav',
   bell: 'bell.wav',        // 下课铃：进入下一周
   firework: 'firework.wav',// 烟花：结局
+  income: 'income.mp3',    // 生活费到账
+  expense: 'expense.mp3',  // 固定开销扣除
 };
 
 const DEFAULT_VOLUME = { bgm: 0.6, sfx: 0.8 };

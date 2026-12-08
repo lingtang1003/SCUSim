@@ -540,9 +540,12 @@ function bgmForTurn(turn) {
     // 每周末账单提示窗：固定开销必弹；有生活费的那周合并成一张「生活费到账」卡
     const feeCharged = Number(weeklyBill.fee) || 0;
     const allowancePaid = Number(weeklyBill.allowance) || 0;
+    // 到账有生活费时播到账音（主事件），否则播扣费音；只在弹窗真的出现时响
+    const billSound = allowancePaid > 0 ? 'income' : 'expense';
     if ((feeCharged > 0 || allowancePaid > 0) && typeof app.showWeeklyBill === 'function') {
       const moneyNow = Number((state.player && state.player.attributes && state.player.attributes.money) || 0);
       app.showWeeklyBill({ turn: state.turn, fee: feeCharged, allowance: allowancePaid, money: moneyNow });
+      audio.playSfx(billSound);
     } else if ((feeCharged > 0 || allowancePaid > 0) && typeof app.showNotice === 'function') {
       const moneyNow = Number((state.player && state.player.attributes && state.player.attributes.money) || 0);
       app.showNotice({
@@ -551,6 +554,7 @@ function bgmForTurn(turn) {
         title: allowancePaid > 0 ? ('生活费到账 +' + allowancePaid) : ('本周固定开销 −' + feeCharged),
         text: '第 ' + state.turn + ' 周 · 当前金钱 ' + moneyNow,
       });
+      audio.playSfx(billSound);
     }
     const settlement = res.settlement;
     const pendingEvent = state.pendingEvent;

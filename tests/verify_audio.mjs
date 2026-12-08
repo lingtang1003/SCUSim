@@ -123,6 +123,15 @@ eq('重复播放同一首不重复创建', made.length, before + 1);
 ok('BGM 含四季', ['spring', 'summer', 'autumn', 'winter'].every((k) => !!audio.BGM_TRACKS[k]));
 ok('BGM 含 exam/ending', !!audio.BGM_TRACKS.exam && !!audio.BGM_TRACKS.ending);
 ok('SFX 含 bell/firework', !!audio.SFX_TRACKS.bell && !!audio.SFX_TRACKS.firework);
+ok('SFX 含 income/expense', !!audio.SFX_TRACKS.income && !!audio.SFX_TRACKS.expense);
+ok('到账/扣费音效文件存在', fs.existsSync('assets/audio/sfx/income.mp3') && fs.existsSync('assets/audio/sfx/expense.mp3'));
+const billAudio = createAudio({ Audio: FakeAudio });
+const billBefore = made.length;
+billAudio.playSfx('income');
+billAudio.playSfx('expense');
+eq('到账/扣费各创建一个 <audio>', made.length, billBefore + 2);
+ok('到账音效路径正确', made[billBefore].src === 'assets/audio/sfx/income.mp3');
+ok('扣费音效路径正确', made[billBefore + 1].src === 'assets/audio/sfx/expense.mp3');
 const seasonAudio = createAudio({ Audio: FakeAudio });
 ['spring', 'summer', 'autumn', 'winter', 'exam', 'ending'].forEach((k) => seasonAudio.playBgm(k));
 ok('季节曲路径都存在对应文件', ['spring', 'summer', 'autumn', 'winter', 'exam', 'ending']
