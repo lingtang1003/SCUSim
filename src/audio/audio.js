@@ -11,8 +11,11 @@
  *
  * 资源约定（把文件按下面的名字放进对应目录即可自动生效）：
  *   assets/audio/bgm/theme.mp3     标题页
- *   assets/audio/bgm/campus.mp3    游戏内兜底
- *   assets/audio/bgm/{spring,summer,autumn,winter}.mp3  按季节切换
+ *   assets/audio/bgm/campus.mp3    教学楼 / 文科楼 / 图书馆
+ *   assets/audio/bgm/spring.mp3    体育场 / 体育馆
+ *   assets/audio/bgm/summer.mp3    校门 / 食堂 / 社团活动中心
+ *   assets/audio/bgm/autumn.mp3    不高山 / 长桥
+ *   assets/audio/bgm/winter.mp3    默认曲（没有其他音乐对应时）
  *   assets/audio/bgm/exam.mp3      学期结算
  *   assets/audio/bgm/ending.mp3    结局
  *   assets/audio/sfx/click.wav     按钮、选项卡
@@ -30,17 +33,35 @@ const BGM_DIR = 'assets/audio/bgm/';
 const SFX_DIR = 'assets/audio/sfx/';
 
 /** 逻辑音轨名 → 文件名。想换曲子只改这里。 */
-/* 正文字体：季节曲按 SEASON_BGM 轮换（见 src/main.js），缺文件时自动退到 campus。 */
+/* 局内 BGM 按【地点】切换：映射写在 config/locations.json 每个地点的 bgm 字段，
+   由 bgmForLocation() 解析；没配 bgm 的地点一律落到 DEFAULT_BGM。 */
 const BGM_TRACKS = {
   theme: 'theme.mp3',      // 标题页 / 创建角色
-  campus: 'campus.mp3',    // 校园日常（季节曲缺失时的兜底）
-  spring: 'spring.mp3',    // 春
-  summer: 'summer.mp3',    // 夏
-  autumn: 'autumn.mp3',    // 秋
-  winter: 'winter.mp3',    // 冬
+  campus: 'campus.mp3',    // 教学楼 / 文科楼 / 图书馆
+  spring: 'spring.mp3',    // 体育场 / 体育馆
+  summer: 'summer.mp3',    // 校门 / 食堂 / 社团活动中心
+  autumn: 'autumn.mp3',    // 不高山 / 长桥
+  winter: 'winter.mp3',    // 默认（没有其他音乐对应时）
   exam: 'exam.mp3',        // 学期结算 / 期末
   ending: 'ending.mp3',    // 结局
 };
+
+/** 没有匹配到地点音乐时用这首。 */
+export const DEFAULT_BGM = 'winter';
+
+/**
+ * 地点 → BGM 键。查 config/locations.json 的 list[].bgm，找不到或写错就回 DEFAULT_BGM。
+ * @param {object} locations locations.json 的对象（含 list）
+ * @param {string} locationId 当前地点 id（state.player.location）
+ * @returns {string} BGM_TRACKS 的键
+ */
+export function bgmForLocation(locations, locationId) {
+  const list = (locations && locations.list) || [];
+  const id = String(locationId || '');
+  const hit = list.find((loc) => loc && loc.id === id);
+  const key = hit && hit.bgm;
+  return BGM_TRACKS[key] ? key : DEFAULT_BGM;
+}
 
 const SFX_TRACKS = {
   click: 'click.wav',
@@ -188,7 +209,7 @@ export function createAudio(ctx) {
   }
 
   function playBgm(name) {
-    const key = BGM_TRACKS[name] ? name : 'campus';
+    const key = BGM_TRACKS[name] ? name : DEFAULT_BGM;
     desiredBgm = key;
     startBgm(key, false);
   }

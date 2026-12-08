@@ -7,35 +7,41 @@
 | 文件 | 用途 | 什么时候响 |
 |---|---|---|
 | `bgm/theme.mp3` | 标题页 / 创建角色 | 打开游戏、回到主页 |
-| `bgm/spring.mp3` | 春季 | 局内，按回合轮换 |
-| `bgm/summer.mp3` | 夏季 | 同上 |
-| `bgm/autumn.mp3` | 秋季 | 同上 |
-| `bgm/winter.mp3` | 冬季 | 同上 |
-| `bgm/campus.mp3` | 兜底 | 季节曲缺失时使用 |
-| `bgm/exam.mp3` | 学期结算 | 弹出期末成绩单时，关闭后回到季节曲 |
+| `bgm/campus.mp3` | 教学区 | 教学楼、文科楼、图书馆 |
+| `bgm/spring.mp3` | 运动区 | 二号体育场、望江体育场、体育馆 |
+| `bgm/summer.mp3` | 生活区 | 校门、食堂、社团活动中心 |
+| `bgm/autumn.mp3` | 风景 | 不高山、长桥 |
+| `bgm/winter.mp3` | 默认曲 | 没有其他音乐对应时（宿舍、商业街等） |
+| `bgm/exam.mp3` | 学期结算 | 弹出期末成绩单时，关闭后回到当前地点曲 |
 | `bgm/ending.mp3` | 结局 | 结局弹窗 |
 | `sfx/click.wav` | 按钮、选项卡 | 点击时 |
 | `sfx/choice.wav` | 确认选项 | 选择行动 / 事件选项 |
-| `sfx/toast.wav` | 提示 | 弹 toast 时 |
+| `sfx/toast.wav` | 提示 | 弹 toast 时（音量压到 0.3） |
 | `sfx/bell.wav` | 下课铃 | 进入下一周 |
 | `sfx/firework.wav` | 烟花 | 结局弹窗 |
+| `sfx/income.mp3` | 生活费到账 | 周账单里有到账时 |
+| `sfx/expense.mp3` | 固定开销 | 周账单只有扣费时 |
 
-## 季节曲怎么选
+## 局内 BGM 按地点切换
 
-`src/main.js` 的 `SEASON_BGM` 与 `src/ui/ui.js` 的 `SEASON_CYCLE` 对齐（10 回合一年）：
+映射写在 `config/locations.json` 每个地点的 `bgm` 字段，切换地点立即换曲：
 
-```
-回合 1-3   秋    autumn
-回合 4-6   冬    winter
-回合 7-9   春    spring
-回合 10    夏    summer
-```
+| 地点 | bgm |
+|---|---|
+| 二号体育场 `track`、望江体育场 `wj_track`、体育馆 `gym` | `spring` |
+| 校门 `gate`/`wj_gate`、食堂 `canteen`/`wj_canteen`、社团活动中心 `clubroom` | `summer` |
+| 不高山 `hill`、长桥 `bridge` | `autumn` |
+| 教学楼 `college`/`wj_college`、文科楼 `humanities`、图书馆 `library` | `campus` |
+| 宿舍 `dorm`/`wj_dorm`、商业街 `street`（以及任何未配置的地点） | `winter`（默认） |
 
-`bgmForTurn(turn)` 给出当前该放的曲子，`renderState()` 每次渲染时调用；同一首重复调用不会重建 `<audio>` 元素。
+`src/audio/audio.js` 的 `bgmForLocation(locations, locationId)` 负责查表，查不到就回 `DEFAULT_BGM = 'winter'`；
+`src/main.js` 的 `bgmForState()` 在每次渲染与换地点时调用它。考试/结局弹窗结束时也回到当前地点曲。
+
+> 注意：`src/ui/ui.js` 的 `SEASON_CYCLE` 只影响界面季节配色与 HUD 上的「第 N 周 · 秋」，与 BGM 无关，别再按季节改音乐。
 
 ## 体积
 
-BGM 共约 **38 MB**（单曲 3–7 MB）。浏览器只加载当前这一首，所以首屏只拉 `theme.mp3`，切季节时再拉对应曲目。
+BGM 共约 **38 MB**（单曲 3–7 MB）。浏览器只加载当前这一首，所以首屏只拉 `theme.mp3`，换地点时才拉对应曲目。
 要压到 1 MB/首需要 ffmpeg 重编码（本机暂未安装）：
 
 ```bash
@@ -53,4 +59,4 @@ ffmpeg -i in.mp3 -codec:a libmp3lame -b:a 96k -ac 1 out.mp3
 ## 代码位置
 
 `src/audio/audio.js` —— 纯逻辑、顶层不碰 DOM，Node 里可以直接 import 测试；浏览器里用 `<audio>` 播放。
-接线在 `src/main.js`：局内季节曲、考试/结局换曲、进入下一周的铃声。
+接线在 `src/main.js`：`bgmForState()` 按地点选曲（每次渲染、每次换地点），考试/结局弹窗换曲，进入下一周的铃声。

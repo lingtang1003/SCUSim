@@ -3,7 +3,7 @@
  * 运行：node tests/verify_audio.mjs
  */
 import fs from 'node:fs';
-import { createAudio } from '../src/audio/audio.js';
+import { createAudio, bgmForLocation, DEFAULT_BGM } from '../src/audio/audio.js';
 
 let pass = 0;
 let fail = 0;
@@ -254,6 +254,31 @@ visHandlers.visibilitychange[0]();
 visDoc.hidden = false;
 visHandlers.visibilitychange[0]();
 eq('stopBgm 后回前台不误播', visMade.length, 2);
+
+// 14) 地点 → BGM 映射（音乐按地点切换，不按季节）
+const locations = JSON.parse(fs.readFileSync('config/locations.json', 'utf8'));
+const byId = (id) => (locations.list.find((l) => l.id === id) || {}).bgm;
+eq('体育场(track) → spring', byId('track'), 'spring');
+eq('望江体育场(wj_track) → spring', byId('wj_track'), 'spring');
+eq('体育馆(gym) → spring', byId('gym'), 'spring');
+eq('校门(gate) → summer', byId('gate'), 'summer');
+eq('望江校门(wj_gate) → summer', byId('wj_gate'), 'summer');
+eq('食堂(canteen) → summer', byId('canteen'), 'summer');
+eq('望江食堂(wj_canteen) → summer', byId('wj_canteen'), 'summer');
+eq('社团活动中心(clubroom) → summer', byId('clubroom'), 'summer');
+eq('不高山(hill) → autumn', byId('hill'), 'autumn');
+eq('长桥(bridge) → autumn', byId('bridge'), 'autumn');
+eq('教学楼(college) → campus', byId('college'), 'campus');
+eq('望江教学楼(wj_college) → campus', byId('wj_college'), 'campus');
+eq('文科楼(humanities) → campus', byId('humanities'), 'campus');
+eq('图书馆(library) → campus', byId('library'), 'campus');
+eq('宿舍(dorm) 未配置 → 默认 winter', bgmForLocation(locations, 'dorm'), 'winter');
+eq('商业街(street) 未配置 → 默认 winter', bgmForLocation(locations, 'street'), 'winter');
+eq('未知地点 → 默认 winter', bgmForLocation(locations, '不存在的山'), 'winter');
+eq('没有 config 时 → 默认 winter', bgmForLocation(undefined, 'track'), 'winter');
+eq('DEFAULT_BGM 就是 winter', DEFAULT_BGM, 'winter');
+ok('每个地点都配了合法 bgm 键', locations.list.every((l) => Object.prototype.hasOwnProperty.call(audio.BGM_TRACKS, l.bgm)));
+ok('bgm 指向的文件都存在', locations.list.every((l) => fs.existsSync('assets/audio/bgm/' + audio.BGM_TRACKS[l.bgm])));
 
 console.log(rows.join('\n'));
 console.log('\n总计 ' + (pass + fail) + ' 项，PASS ' + pass + '，FAIL ' + fail);
