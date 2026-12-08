@@ -5,6 +5,8 @@
  *  - 模块顶层【不访问 DOM / window】，Node 里 import 不抛错（测试会直接 import 本文件）。
  *  - 浏览器里用 <audio> 播放，音量分「背景音乐」和「音效」两路，各自可调 0–100。
  *  - 资源文件还没放进来时（或没装音频设备）全部静默降级：不报错、不影响游戏。
+ *  - 自动播放策略：页面刚加载时浏览器会拦下有声播放；被拦时记住目标曲子，
+ *    在首次用户手势（pointerdown / keydown）时补播，绕开去重重新播放当前该响的那首。
  *
  * 资源约定（把文件按下面的名字放进对应目录即可自动生效）：
  *   assets/audio/bgm/theme.mp3     标题页
@@ -74,6 +76,10 @@ export function createAudio(ctx) {
 
   let bgmEl = null;
   let bgmName = '';
+  let desiredBgm = '';      // 最近一次请求的 BGM 逻辑名（被拦时据此补播）
+  let pendingUnlock = false;// 有播放被自动播放策略拦下，等待首次用户手势
+  let unlockBound = false;  // 是否已挂首次手势补播监听
+  let onUnlockGesture = null;
 
   function canPlay() {
     return !!AudioCtor && (muted ? false : true);
@@ -97,32 +103,68 @@ export function createAudio(ctx) {
     }
   }
 
-  function playBgm(name) {
-    const key = BGM_TRACKS[name] ? name : 'campus';
-    if (bgmName === key && bgmEl) return;
+  /** 首次用户手势到达时，把被自动播放策略拦下的那首曲子补播出来。 */
+  function bindUnlock() {
+    if (unlockBound || !doc || typeof doc.addEventListener !== 'function') return;
+    unlockBound = true;
+    onUnlockGesture = () => {
+      if (typeof doc.removeEventListener === 'function' && onUnlockGesture) {
+        doc.removeEventListener('pointerdown', onUnlockGesture, true);
+        doc.removeEventListener('keydown', onUnlockGesture, true);
+      }
+      unlockBound = false;
+      onUnlockGesture = null;
+      if (!pendingUnlock) return;
+      pendingUnlock = false;
+      // 强制重建并播放：同名曲子会被 playBgm 的去重挡掉，这里必须 force
+      const key = desiredBgm || bgmName || 'theme';
+      startBgm(key, true);
+    };
+    doc.addEventListener('pointerdown', onUnlockGesture, true);
+    doc.addEventListener('keydown', onUnlockGesture, true);
+  }
+
+  function startBgm(key, force) {
+    if (!force && bgmName === key && bgmEl) return;
     stopBgm();
     bgmName = key;
     bgmEl = makeEl(BGM_DIR + BGM_TRACKS[key], true, effective('bgm'));
     if (!bgmEl) return;
-    // 自动播放策略：被浏览器拦下时静默等待用户下一次交互
+    const el = bgmEl;
     try {
-      const p = bgmEl.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // 被浏览器拦下时别再静默了：记下来，等首次手势补播
+          if (el !== bgmEl) return; // 已被更新的播放请求取代
+          pendingUnlock = true;
+          bindUnlock();
+        });
+      }
     } catch {
-      /* 静默 */
+      pendingUnlock = true;
+      bindUnlock();
     }
   }
 
+  function playBgm(name) {
+    const key = BGM_TRACKS[name] ? name : 'campus';
+    desiredBgm = key;
+    startBgm(key, false);
+  }
+
   function stopBgm() {
-    if (!bgmEl) return;
-    try {
-      bgmEl.pause();
-      bgmEl.currentTime = 0;
-    } catch {
-      /* 静默 */
+    if (bgmEl) {
+      try {
+        bgmEl.pause();
+        bgmEl.currentTime = 0;
+      } catch {
+        /* 静默 */
+      }
     }
     bgmEl = null;
     bgmName = '';
+    pendingUnlock = false;
   }
 
   function playSfx(name) {

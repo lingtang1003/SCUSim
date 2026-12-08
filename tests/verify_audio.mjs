@@ -137,6 +137,67 @@ const seasonAudio = createAudio({ Audio: FakeAudio });
 ok('季节曲路径都存在对应文件', ['spring', 'summer', 'autumn', 'winter', 'exam', 'ending']
   .every((k) => fs.existsSync('assets/audio/bgm/' + k + '.mp3')));
 
+// 11) 自动播放被拦：首次用户手势补播（本次修复的核心）
+const handlers = {};
+const fakeDoc = {
+  addEventListener(type, fn) { (handlers[type] || (handlers[type] = [])).push(fn); },
+  removeEventListener(type, fn) {
+    const list = handlers[type] || [];
+    const i = list.indexOf(fn);
+    if (i >= 0) list.splice(i, 1);
+  },
+};
+const gatedMade = [];
+let blockPlay = true;
+class GatedAudio {
+  constructor(src) {
+    this.src = src;
+    this.volume = 1;
+    this.loop = false;
+    this.paused = true;
+    this.calls = 0;
+    gatedMade.push(this);
+  }
+  play() {
+    this.calls += 1;
+    this.paused = false;
+    if (blockPlay) return Promise.reject(new Error('NotAllowedError'));
+    return { catch() {} };
+  }
+  pause() { this.paused = true; }
+}
+const gated = createAudio({ Audio: GatedAudio, doc: fakeDoc });
+gated.playBgm('theme');
+await Promise.resolve(); // 等 play() 的 rejected promise 走完 catch 回调
+ok('被拦时挂了 pointerdown 监听', (handlers.pointerdown || []).length === 1);
+ok('被拦时挂了 keydown 监听', (handlers.keydown || []).length === 1);
+eq('被拦时只创建了 1 个元素', gatedMade.length, 1);
+// 同名重复请求不应重复建元素（去重仍生效）
+gated.playBgm('theme');
+eq('被拦后同名请求仍去重', gatedMade.length, 1);
+// 首次手势：补播，强制重建元素
+blockPlay = false;
+handlers.pointerdown[0]();
+eq('首次手势后重建元素补播', gatedMade.length, 2);
+ok('补播的是记住的 theme 曲', gatedMade[1].src === 'assets/audio/bgm/theme.mp3');
+ok('补播元素确实调用了 play', gatedMade[1].calls === 1);
+eq('补播后监听已移除', (handlers.pointerdown || []).length + (handlers.keydown || []).length, 0);
+
+// 12) 没有 doc 的环境（Node）不因补播逻辑抛错
+const noDoc = createAudio({ Audio: FakeAudio });
+let noDocThrew = false;
+try {
+  class RejectAudio extends FakeAudio {
+    play() { return Promise.reject(new Error('blocked')); }
+  }
+  const r = createAudio({ Audio: RejectAudio });
+  r.playBgm('theme');
+} catch {
+  noDocThrew = true;
+}
+eq('无 doc 时被拦不抛错', noDocThrew, false);
+ok('无 doc 时仍能正常播放', (() => { noDoc.playBgm('campus'); return noDoc.getState().playing === 'campus'; })());
+
 console.log(rows.join('\n'));
 console.log('\n总计 ' + (pass + fail) + ' 项，PASS ' + pass + '，FAIL ' + fail);
 if (fail > 0) process.exitCode = 1;
