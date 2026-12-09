@@ -21,7 +21,7 @@ import { createStorage } from './storage/storage.js';
 import * as engine from './core/engine.js';
 import { createRng } from './core/rng.js';
 import { createApp } from './ui/ui.js';
-import { createAudio } from './audio/audio.js';
+import { createAudio, bgmForLocation } from './audio/audio.js';
 
 /**
  * 创建控制器（依赖注入）。
@@ -44,13 +44,13 @@ export function createController(deps) {
   let appearanceId = '';
   const audio = createAudio({ doc });
 
-/** 季节曲：与 ui.js 的 SEASON_CYCLE 对齐（10 回合一年：秋秋冬冬冬春春春夏） */
-const SEASON_BGM = ['autumn', 'autumn', 'autumn', 'winter', 'winter', 'winter', 'spring', 'spring', 'spring', 'summer'];
-
-/** 某回合该放哪首 BGM（局内）。 */
-function bgmForTurn(turn) {
-  const t = Math.max(1, Number(turn) || 1);
-  return SEASON_BGM[(t - 1) % SEASON_BGM.length];
+/**
+ * 局内 BGM 按【地点】走：映射写在 config/locations.json 每个地点的 bgm 字段，
+ * 没配的地点（宿舍、商业街等）落到默认曲 winter；与季节无关。
+ */
+function bgmForState(st, cfg) {
+  const id = st && st.player ? st.player.location : null;
+  return bgmForLocation(cfg && cfg.locations, id);
 }
   let actionSeq = 0;
 
@@ -148,7 +148,7 @@ function bgmForTurn(turn) {
       payload.eventResult = view.eventResult;
     }
     app.render(state, payload);
-    audio.playBgm(bgmForTurn(state.turn));
+    audio.playBgm(bgmForState(state, config));
     mountDevPanel();
   }
 
@@ -243,8 +243,10 @@ function bgmForTurn(turn) {
   }
 
   function toast(msg, kind) {
-    if (app && typeof app.showToast === 'function') app.showToast(msg, kind);
-    else if (app && typeof app.showError === 'function' && kind === 'danger') app.showError(msg);
+    if (app && typeof app.showToast === 'function') {
+      audio.playSfx('toast');
+      app.showToast(msg, kind);
+    } else if (app && typeof app.showError === 'function' && kind === 'danger') app.showError(msg);
   }
 
   // ---------------- 回调：新游戏 ----------------
@@ -540,9 +542,12 @@ function bgmForTurn(turn) {
     // 每周末账单提示窗：固定开销必弹；有生活费的那周合并成一张「生活费到账」卡
     const feeCharged = Number(weeklyBill.fee) || 0;
     const allowancePaid = Number(weeklyBill.allowance) || 0;
+    // 到账有生活费时播到账音（主事件），否则播扣费音；只在弹窗真的出现时响
+    const billSound = allowancePaid > 0 ? 'income' : 'expense';
     if ((feeCharged > 0 || allowancePaid > 0) && typeof app.showWeeklyBill === 'function') {
       const moneyNow = Number((state.player && state.player.attributes && state.player.attributes.money) || 0);
       app.showWeeklyBill({ turn: state.turn, fee: feeCharged, allowance: allowancePaid, money: moneyNow });
+      audio.playSfx(billSound);
     } else if ((feeCharged > 0 || allowancePaid > 0) && typeof app.showNotice === 'function') {
       const moneyNow = Number((state.player && state.player.attributes && state.player.attributes.money) || 0);
       app.showNotice({
@@ -551,6 +556,7 @@ function bgmForTurn(turn) {
         title: allowancePaid > 0 ? ('生活费到账 +' + allowancePaid) : ('本周固定开销 −' + feeCharged),
         text: '第 ' + state.turn + ' 周 · 当前金钱 ' + moneyNow,
       });
+      audio.playSfx(billSound);
     }
     const settlement = res.settlement;
     const pendingEvent = state.pendingEvent;
@@ -808,6 +814,8 @@ function bgmForTurn(turn) {
     // 移动不消耗行动点，刷新舞台与旁白；顺手存盘，刷新后还停在这个地点
     state.rngState = rng.getState();
     audio.playSfx('click');
+    // 换地点立刻换曲子：体育场/体育馆 spring、校门/食堂/社团 summer、不高山/长桥 autumn、教学区 campus，其余 winter
+    audio.playBgm(bgmForState(state, config));
     await storage.saveGame(state);
     app.render(state, { moved: { name: r.location.name, line: r.location.line } });
   }
@@ -897,7 +905,7 @@ function bgmForTurn(turn) {
       app.showExam = (settlement, done) => {
         audio.playBgm('exam');
         showExamRaw(settlement, () => {
-          audio.playBgm(bgmForTurn(state && state.turn));
+          audio.playBgm(bgmForState(state, config));
           if (typeof done === 'function') done();
         });
       };
