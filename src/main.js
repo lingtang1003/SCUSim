@@ -780,7 +780,7 @@ function bgmForState(st, cfg) {
     hasSave = false;
     writeRoute('title');
     if (app.mount) app.mount(rootEl, { hasSave: false });
-    audio.playBgm('theme');
+    audio.playBgm('title');
   }
 
   // ---------------- 回调：校园地图 ----------------
@@ -860,7 +860,7 @@ function bgmForState(st, cfg) {
     resetModals();
     writeRoute('title');   // 主动回主页：刷新后也留在主页
     if (app.mount) app.mount(rootEl, { hasSave });
-    audio.playBgm('theme');
+    audio.playBgm('title');
   }
 
   const callbacks = {
@@ -921,7 +921,7 @@ function bgmForState(st, cfg) {
     const r = await storage.loadGame();
     hasSave = r.ok;
     app.mount(rootEl, { hasSave });
-    audio.playBgm('theme');
+    audio.playBgm('title');
     mountDevPanel();
     // 刷新页面后停在原画面：有存档 + 上次不是主动回主页 → 直接续玩（含未结算事件的弹窗恢复）
     if (hasSave && autoResume && readRoute() !== 'title') {

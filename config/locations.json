@@ -20,7 +20,7 @@
   "list": [
     {
       "id": "dorm",
-      "bgm": "winter",
+      "bgm": "default",
       "name": "宿舍",
       "campus": "jiang-an",
       "scene": "dorm",
@@ -38,7 +38,7 @@
     },
     {
       "id": "library",
-      "bgm": "campus",
+      "bgm": "academic",
       "name": "图书馆",
       "campus": "jiang-an",
       "scene": "libraryHall",
@@ -59,7 +59,7 @@
     },
     {
       "id": "college",
-      "bgm": "campus",
+      "bgm": "academic",
       "name": "教学楼",
       "campus": "jiang-an",
       "scene": "classroom",
@@ -77,7 +77,7 @@
     },
     {
       "id": "humanities",
-      "bgm": "campus",
+      "bgm": "academic",
       "name": "文科楼",
       "campus": "jiang-an",
       "scene": "riverside",
@@ -95,7 +95,7 @@
     },
     {
       "id": "clubroom",
-      "bgm": "summer",
+      "bgm": "daily",
       "name": "社团活动中心",
       "campus": "jiang-an",
       "scene": "clubroom",
@@ -113,7 +113,7 @@
     },
     {
       "id": "street",
-      "bgm": "winter",
+      "bgm": "default",
       "name": "商业街",
       "campus": "jiang-an",
       "scene": "street",
@@ -131,7 +131,7 @@
     },
     {
       "id": "track",
-      "bgm": "spring",
+      "bgm": "sports",
       "name": "二号体育场",
       "campus": "jiang-an",
       "scene": "track",
@@ -149,7 +149,7 @@
     },
     {
       "id": "gym",
-      "bgm": "spring",
+      "bgm": "sports",
       "name": "体育馆",
       "campus": "jiang-an",
       "scene": "gym",
@@ -167,7 +167,7 @@
     },
     {
       "id": "bridge",
-      "bgm": "autumn",
+      "bgm": "scenery",
       "name": "长桥",
       "campus": "jiang-an",
       "scene": "river",
@@ -185,7 +185,7 @@
     },
     {
       "id": "hill",
-      "bgm": "autumn",
+      "bgm": "scenery",
       "name": "不高山",
       "campus": "jiang-an",
       "scene": "belltower",
@@ -203,7 +203,7 @@
     },
     {
       "id": "wj_dorm",
-      "bgm": "winter",
+      "bgm": "default",
       "name": "宿舍",
       "campus": "wangjiang",
       "scene": "dorm",
@@ -221,7 +221,7 @@
     },
     {
       "id": "wj_college",
-      "bgm": "campus",
+      "bgm": "academic",
       "name": "教学楼",
       "campus": "wangjiang",
       "scene": "classroom",
@@ -239,7 +239,7 @@
     },
     {
       "id": "wj_track",
-      "bgm": "spring",
+      "bgm": "sports",
       "name": "体育场",
       "campus": "wangjiang",
       "scene": "track",
@@ -257,7 +257,7 @@
     },
     {
       "id": "wj_gate",
-      "bgm": "summer",
+      "bgm": "daily",
       "name": "校门",
       "campus": "wangjiang",
       "scene": "gate",
@@ -275,7 +275,7 @@
     },
     {
       "id": "wj_canteen",
-      "bgm": "summer",
+      "bgm": "daily",
       "name": "食堂",
       "campus": "wangjiang",
       "scene": "canteen",
@@ -293,7 +293,7 @@
     },
     {
       "id": "canteen",
-      "bgm": "summer",
+      "bgm": "daily",
       "name": "食堂",
       "campus": "jiang-an",
       "scene": "canteen",
@@ -311,7 +311,7 @@
     },
     {
       "id": "gate",
-      "bgm": "summer",
+      "bgm": "daily",
       "name": "校门",
       "campus": "jiang-an",
       "scene": "gate",

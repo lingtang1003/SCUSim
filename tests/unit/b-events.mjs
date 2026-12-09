@@ -454,5 +454,57 @@ console.log('== B · 事件单测 ==');
     check('文案地点与 place 一致', bad.length === 0, bad.join(','));
   }
 
+  // --- 回归：剧情线事件写明了别的地点，也不许把玩家从原地点拽走 ---
+  // 曾经的行为：强制剧情事件会把 state.player.location 改成事件 place，
+  // 于是「在文科楼自习 → 触发社团中心的恋爱剧情」之后人就被永久挪到社团中心。
+  // 现在地点只用于弹窗期间的画面（ui 的 eventPlaceLoc），玩家真实地点不变。
+  {
+    const { createRng } = await import('../../src/core/rng.js');
+    const engine = await import('../../src/core/engine.js');
+    const cfg = JSON.parse(JSON.stringify(config));
+    if (cfg.balance) { cfg.balance.weeklyRules = null; cfg.balance.dropout = null; }
+    const isStory = (id) => /story|side/.test(String(id || ''));
+    let storySeen = 0;
+    let pulledAway = 0;
+    for (const seed of [1, 3, 7, 13, 21, 34, 55, 89, 144, 233]) {
+      const rng = createRng(seed);
+      const ng = engine.newGame({
+        name: '剧情测试', gender: '男', collegeId: 'cs',
+        attributes: { knowledge: 5, social: 5, health: 5, money: 5 },
+        tags: ['study_hard', 'social_butterfly', 'chill'],
+        seed,
+      }, cfg, rng);
+      if (!ng.ok) continue;
+      const s = ng.state;
+      // 属性拉高：社交 ≥20 才不会被「这周见不到人」的跳过概率挡掉剧情
+      s.player.attributes.social = 30;
+      s.player.attributes.knowledge = 20;
+      s.player.attributes.health = 20;
+      // 直接把 6 条恋爱线的路线标志点亮，保证第 3 回合起一定有剧情事件可触发
+      s.player.flags = Object.assign({}, s.player.flags, {
+        route_jiangxu: true, route_guchi: true, route_linyu: true,
+        route_suwan: true, route_zhouye: true, route_tangtang: true,
+      });
+      for (let i = 0; i < 40; i++) {
+        const r = engine.advance(s, cfg, rng);
+        if (!r.ok) break;
+        if (s.pendingEvent && s.pendingEvent.eventId) {
+          if (isStory(s.pendingEvent.eventId)) {
+            storySeen += 1;
+            if (s.player.location) pulledAway += 1;
+          }
+          const opt = (s.pendingEvent.options || []).find((o) => o.enabled);
+          if (!opt) break;
+          engine.resolvePendingEvent(s, opt.id, cfg, rng);
+        }
+        if (s.endingId) break;
+        engine.moveToLocation(s, 'library', cfg);
+        engine.doAction(s, 'study', cfg, rng);
+      }
+    }
+    check('剧情事件不把玩家拽到事件地点', pulledAway === 0, `story=${storySeen} pulled=${pulledAway}`);
+    check('样本里确实触发过剧情线事件', storySeen > 0, `story=${storySeen}`);
+  }
+
 console.log(failures === 0 ? '\n事件单测全部通过 ✅' : `\n失败 ${failures} 项 ❌`);
 process.exit(failures === 0 ? 0 : 1);
