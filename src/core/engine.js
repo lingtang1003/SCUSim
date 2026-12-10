@@ -181,12 +181,12 @@ function applyStudyPenalty(state, action, config, rng, healthBefore) {
   }
 }
 
-/** 期末考试（4 门 + 绩点 + 警告 + 学习计数重置）：返回给 UI 的 settlement。 */
+/** 期末考试（4 门 + 绩点 + 学习计数重置）：返回给 UI 的 settlement。 */
 function finishExam(state, config, rng, semester) {
   const exam = (typeof academy.runFinalExam === 'function')
     ? academy.runFinalExam(state, config, rng)
     : { ok: false, subjects: [], semesterGpa: 0, totalGpa: 0, failedThisSemester: 0 };
-  if (typeof academy.checkWarning === 'function') academy.checkWarning(state, config);
+  // 单科成绩最低 60 分、本系统不设挂科线：不再触发学业警告（保留 academy.checkWarning 以兼容旧存档）
   if (state.academics.studyActions > 0) {
     state.academics.studyActionsBySemester = Number(state.academics.studyActions) || 0;
   }
@@ -247,30 +247,11 @@ function enterTurn(state, config, rng, priorityEventId) {
     if (forcedLine) storyline.markBroken(state, forcedLine, config);
     return;
   }
-  // 剧情线事件写明了地点：把玩家带过去，避免「人在宿舍、剧情在图书馆」的错位（只对强制剧情线生效）
-  if ((forcedLine || ev.storylineOnly) && Array.isArray(ev.place) && ev.place.length && state.player) {
-    const locs = (config.locations && Array.isArray(config.locations.list)) ? config.locations.list : [];
-    const lastMove = Array.isArray(state.history)
-      ? [...state.history].reverse().find((x) => x && x.type === 'move' && x.location)
-      : null;
-    const hereId = state.player.location || (lastMove && lastMove.location) || null;
-    const here = locs.find((l) => l.id === hereId) || null;
-    const target = (hereId && ev.place.includes(hereId))
-      ? hereId
-      : (ev.place.find((id) => {
-        const l = locs.find((x) => x.id === id);
-        return !!(l && here && l.campus && here.campus && l.campus === here.campus);
-      }) || ev.place[0]);
-    const targetLoc = locs.find((l) => l.id === target);
-    if (target && target !== state.player.location) {
-      state.player.location = target;
-      pushHistory(state, {
-        type: 'move',
-        location: target,
-        text: `剧情把你带到了${targetLoc ? targetLoc.name : target}`,
-      }, config);
-    }
-  }
+  // 剧情线事件写明了地点：那个地点只是「这一幕发生在哪儿」，用来说明画面与旁白，
+  // 由 ui 的 eventPlaceLoc() 在弹窗期间临时切背景与 HUD 地点。
+  // 【不能改 state.player.location】——否则在文科楼自习、触发一段社团中心的恋爱剧情，
+  // 人就被永久挪到社团中心了（行动点还剩，却已经不在原来的地点）。
+  // 副作用：本回合之后的地点上下文仍取 history 里最近一次真实 move，玩家留在原地。
   // 防卡：一个选项都点不了的事件不弹（剧情线步骤则直接判定中断，避免每回合重复派发）
   const available = (typeof eventManager.availableOptions === 'function')
     ? eventManager.availableOptions(ev, state, config)

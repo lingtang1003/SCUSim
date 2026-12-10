@@ -2716,18 +2716,18 @@
     },
     {
       "id": "ev_r67",
-      "name": "挂科预警",
+      "name": "课后答疑",
       "weight": 8,
       "termRange": [
         3,
         14
       ],
-      "text": "辅导员找你谈话，说你这门课平时分不太行。",
+      "text": "下课后你在教学楼门口碰到助教，聊了几句这门课的复习重点。",
       "options": [
         {
-          "id": "fight",
-          "label": "找老师补交作业",
-          "resultText": "老师看你态度诚恳，给了补救机会。",
+          "id": "ask",
+          "label": "请教细节",
+          "resultText": "助教把重点章节给你划了一遍。",
           "effects": {
             "attributes": {
               "knowledge": 2,
@@ -2736,9 +2736,9 @@
           }
         },
         {
-          "id": "accept",
-          "label": "认命了",
-          "resultText": "你想着大不了补考。",
+          "id": "nod",
+          "label": "点头道谢",
+          "resultText": "你记下时间，打算自己再看一遍。",
           "effects": {}
         }
       ],

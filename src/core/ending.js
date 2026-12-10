@@ -146,6 +146,18 @@ export function judgeEnding(state, config) {
   for (const e of sorted) {
     if (evaluateCondition(e && e.condition, state, config)) hits.push(e.id);
   }
+  // 学识归零 = 退学：直接定死退学结局，不能再被「养生达人」「平凡四年」这类属性/默认结局盖掉
+  const dropout = config && config.balance && config.balance.dropout;
+  if (dropout) {
+    const attr = dropout.attribute || 'knowledge';
+    const value = Number(state && state.player && state.player.attributes
+      ? state.player.attributes[attr] : NaN);
+    const atMost = Number.isFinite(Number(dropout.atMost)) ? Number(dropout.atMost) : 0;
+    if (Number.isFinite(value) && value <= atMost) {
+      const id = dropout.endingId || 'ending_warning';
+      return { main: id, subs: hits.filter((x) => x !== id) };
+    }
+  }
   return { main: hits.length ? hits[0] : null, subs: hits.slice(1) };
 }
 

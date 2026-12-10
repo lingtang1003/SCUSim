@@ -3,7 +3,7 @@
  * 运行：node tests/verify_audio.mjs
  */
 import fs from 'node:fs';
-import { createAudio, bgmForLocation, DEFAULT_BGM } from '../src/audio/audio.js';
+import { createAudio, bgmForLocation, DEFAULT_BGM, BGM_GAIN } from '../src/audio/audio.js';
 
 let pass = 0;
 let fail = 0;
@@ -34,7 +34,7 @@ eq('默认未静音', s0.muted, false);
 // 2) 不做任何事就调播放：静默不抛错
 let threw = false;
 try {
-  audio.playBgm('theme');
+  audio.playBgm('title');
   audio.playBgm('不存在的音轨');
   audio.playSfx('click');
   audio.stopBgm();
@@ -67,7 +67,7 @@ eq('apply 只给 sfxVolume 时 bgm 不变', partial.bgmVolume, 25);
 eq('apply sfxVolume 生效', partial.sfxVolume, 10);
 
 // 7) 音轨表存在且是 mp3
-ok('BGM 音轨表含 theme/campus', !!audio.BGM_TRACKS.theme && !!audio.BGM_TRACKS.campus);
+ok('BGM 音轨表含 title/academic', !!audio.BGM_TRACKS.title && !!audio.BGM_TRACKS.academic);
 ok('SFX 音轨表含 click/choice/toast', !!audio.SFX_TRACKS.click && !!audio.SFX_TRACKS.choice && !!audio.SFX_TRACKS.toast);
 ok('音轨都是 mp3', Object.values(audio.BGM_TRACKS).every((f) => f.endsWith('.mp3')));
 
@@ -91,11 +91,11 @@ class FakeAudio {
 }
 const withAudio = createAudio({ Audio: FakeAudio });
 withAudio.apply({ bgmVolume: 40, sfxVolume: 70, muted: false });
-withAudio.playBgm('theme');
+withAudio.playBgm('title');
 eq('创建了 1 个 <audio>', made.length, 1);
 eq('BGM 音量写入元素', made[0].volume, 0.4);
 eq('BGM 循环开启', made[0].loop, true);
-eq('BGM 路径正确', made[0].src, 'assets/audio/bgm/theme.mp3');
+eq('BGM 路径正确', made[0].src, 'assets/audio/bgm/title.mp3');
 
 withAudio.setBgmVolume(90);
 eq('改音量后元素同步', made[0].volume, 0.9);
@@ -119,12 +119,12 @@ eq('stopBgm 后处于暂停', made[0].paused, true);
 // 9) 同一首 BGM 重复播放不会重建元素
 const before = made.length;
 withAudio.setMuted(false);
-withAudio.playBgm('theme');
-withAudio.playBgm('theme');
+withAudio.playBgm('title');
+withAudio.playBgm('title');
 eq('重复播放同一首不重复创建', made.length, before + 1);
 
 // 10) 季节 / 考试 / 结局音轨
-ok('BGM 含四季', ['spring', 'summer', 'autumn', 'winter'].every((k) => !!audio.BGM_TRACKS[k]));
+ok('BGM 含五个地点曲', ['sports', 'daily', 'scenery', 'academic', 'default'].every((k) => !!audio.BGM_TRACKS[k]));
 ok('BGM 含 exam/ending', !!audio.BGM_TRACKS.exam && !!audio.BGM_TRACKS.ending);
 ok('SFX 含 bell/firework', !!audio.SFX_TRACKS.bell && !!audio.SFX_TRACKS.firework);
 ok('SFX 含 income/expense', !!audio.SFX_TRACKS.income && !!audio.SFX_TRACKS.expense);
@@ -137,9 +137,10 @@ eq('到账/扣费各创建一个 <audio>', made.length, billBefore + 2);
 ok('到账音效路径正确', made[billBefore].src === 'assets/audio/sfx/income.mp3');
 ok('扣费音效路径正确', made[billBefore + 1].src === 'assets/audio/sfx/expense.mp3');
 const seasonAudio = createAudio({ Audio: FakeAudio });
-['spring', 'summer', 'autumn', 'winter', 'exam', 'ending'].forEach((k) => seasonAudio.playBgm(k));
-ok('季节曲路径都存在对应文件', ['spring', 'summer', 'autumn', 'winter', 'exam', 'ending']
-  .every((k) => fs.existsSync('assets/audio/bgm/' + k + '.mp3')));
+['sports', 'daily', 'scenery', 'academic', 'default', 'exam', 'ending'].forEach((k) => seasonAudio.playBgm(k));
+ok('每条 BGM 映射都指向真实存在的文件',
+  Object.values(audio.BGM_TRACKS).every((f) => fs.existsSync('assets/audio/bgm/' + f)),
+  Object.values(audio.BGM_TRACKS).filter((f) => !fs.existsSync('assets/audio/bgm/' + f)).join(','));
 
 // 11) 自动播放被拦：首次用户手势补播（本次修复的核心）
 const handlers = {};
@@ -171,19 +172,19 @@ class GatedAudio {
   pause() { this.paused = true; }
 }
 const gated = createAudio({ Audio: GatedAudio, doc: fakeDoc });
-gated.playBgm('theme');
+gated.playBgm('title');
 await Promise.resolve(); // 等 play() 的 rejected promise 走完 catch 回调
 ok('被拦时挂了 pointerdown 监听', (handlers.pointerdown || []).length === 1);
 ok('被拦时挂了 keydown 监听', (handlers.keydown || []).length === 1);
 eq('被拦时只创建了 1 个元素', gatedMade.length, 1);
 // 同名重复请求不应重复建元素（去重仍生效）
-gated.playBgm('theme');
+gated.playBgm('title');
 eq('被拦后同名请求仍去重', gatedMade.length, 1);
 // 首次手势：补播，强制重建元素
 blockPlay = false;
 handlers.pointerdown[0]();
 eq('首次手势后重建元素补播', gatedMade.length, 2);
-ok('补播的是记住的 theme 曲', gatedMade[1].src === 'assets/audio/bgm/theme.mp3');
+ok('补播的是记住的 title 曲', gatedMade[1].src === 'assets/audio/bgm/title.mp3', gatedMade[1].src);
 ok('补播元素确实调用了 play', gatedMade[1].calls === 1);
 eq('补播后监听已移除', (handlers.pointerdown || []).length + (handlers.keydown || []).length, 0);
 
@@ -195,12 +196,12 @@ try {
     play() { return Promise.reject(new Error('blocked')); }
   }
   const r = createAudio({ Audio: RejectAudio });
-  r.playBgm('theme');
+  r.playBgm('title');
 } catch {
   noDocThrew = true;
 }
 eq('无 doc 时被拦不抛错', noDocThrew, false);
-ok('无 doc 时仍能正常播放', (() => { noDoc.playBgm('campus'); return noDoc.getState().playing === 'campus'; })());
+ok('无 doc 时仍能正常播放', (() => { noDoc.playBgm('academic'); return noDoc.getState().playing === 'academic'; })());
 
 // 13) 页面隐藏暂停 / 回前台恢复（visibilitychange）
 const visHandlers = {};
@@ -224,7 +225,7 @@ class VisAudio {
 }
 const visAudio = createAudio({ Audio: VisAudio, doc: visDoc });
 ok('创建时挂了 visibilitychange 监听', (visHandlers.visibilitychange || []).length === 1);
-visAudio.playBgm('theme');
+visAudio.playBgm('title');
 eq('初始在播放', visMade[0].paused, false);
 // 切后台：应暂停
 visDoc.hidden = true;
@@ -241,9 +242,9 @@ eq('恢复不重建元素', visMade.length, 1);
 // 回到后台再切曲：新曲先不响，等回前台才播
 visDoc.hidden = true;
 visHandlers.visibilitychange[0]();
-visAudio.playBgm('autumn');
+visAudio.playBgm('scenery');
 eq('后台切曲先不播放', visMade[1].paused, true);
-ok('后台切曲已建好元素', visMade.length === 2 && visMade[1].src === 'assets/audio/bgm/autumn.mp3');
+ok('后台切曲已建好元素', visMade.length === 2 && visMade[1].src === 'assets/audio/bgm/scenery.mp3', visMade[1] && visMade[1].src);
 visDoc.hidden = false;
 visHandlers.visibilitychange[0]();
 eq('回前台后新曲开始播放', visMade[1].paused, false);
@@ -258,27 +259,52 @@ eq('stopBgm 后回前台不误播', visMade.length, 2);
 // 14) 地点 → BGM 映射（音乐按地点切换，不按季节）
 const locations = JSON.parse(fs.readFileSync('config/locations.json', 'utf8'));
 const byId = (id) => (locations.list.find((l) => l.id === id) || {}).bgm;
-eq('体育场(track) → spring', byId('track'), 'spring');
-eq('望江体育场(wj_track) → spring', byId('wj_track'), 'spring');
-eq('体育馆(gym) → spring', byId('gym'), 'spring');
-eq('校门(gate) → summer', byId('gate'), 'summer');
-eq('望江校门(wj_gate) → summer', byId('wj_gate'), 'summer');
-eq('食堂(canteen) → summer', byId('canteen'), 'summer');
-eq('望江食堂(wj_canteen) → summer', byId('wj_canteen'), 'summer');
-eq('社团活动中心(clubroom) → summer', byId('clubroom'), 'summer');
-eq('不高山(hill) → autumn', byId('hill'), 'autumn');
-eq('长桥(bridge) → autumn', byId('bridge'), 'autumn');
-eq('教学楼(college) → campus', byId('college'), 'campus');
-eq('望江教学楼(wj_college) → campus', byId('wj_college'), 'campus');
-eq('文科楼(humanities) → campus', byId('humanities'), 'campus');
-eq('图书馆(library) → campus', byId('library'), 'campus');
-eq('宿舍(dorm) 未配置 → 默认 winter', bgmForLocation(locations, 'dorm'), 'winter');
-eq('商业街(street) 未配置 → 默认 winter', bgmForLocation(locations, 'street'), 'winter');
-eq('未知地点 → 默认 winter', bgmForLocation(locations, '不存在的山'), 'winter');
-eq('没有 config 时 → 默认 winter', bgmForLocation(undefined, 'track'), 'winter');
-eq('DEFAULT_BGM 就是 winter', DEFAULT_BGM, 'winter');
+eq('体育场(track) → sports', byId('track'), 'sports');
+eq('望江体育场(wj_track) → sports', byId('wj_track'), 'sports');
+eq('体育馆(gym) → sports', byId('gym'), 'sports');
+eq('校门(gate) → daily', byId('gate'), 'daily');
+eq('望江校门(wj_gate) → daily', byId('wj_gate'), 'daily');
+eq('食堂(canteen) → daily', byId('canteen'), 'daily');
+eq('望江食堂(wj_canteen) → daily', byId('wj_canteen'), 'daily');
+eq('社团活动中心(clubroom) → daily', byId('clubroom'), 'daily');
+eq('不高山(hill) → scenery', byId('hill'), 'scenery');
+eq('长桥(bridge) → scenery', byId('bridge'), 'scenery');
+eq('教学楼(college) → academic', byId('college'), 'academic');
+eq('望江教学楼(wj_college) → academic', byId('wj_college'), 'academic');
+eq('文科楼(humanities) → academic', byId('humanities'), 'academic');
+eq('图书馆(library) → academic', byId('library'), 'academic');
+eq('宿舍(dorm) 未配置 → 默认 default', bgmForLocation(locations, 'dorm'), 'default');
+eq('商业街(street) 未配置 → 默认 default', bgmForLocation(locations, 'street'), 'default');
+eq('未知地点 → 默认 default', bgmForLocation(locations, '不存在的山'), 'default');
+eq('没有 config 时 → 默认 default', bgmForLocation(undefined, 'track'), 'default');
+eq('DEFAULT_BGM 就是 default', DEFAULT_BGM, 'default');
+// 2026-12-09 规范化：键名与文件名一致，按用途命名
+eq('title 键指向 title.mp3', audio.BGM_TRACKS.title, 'title.mp3');
+eq('academic（教学区）键指向同名文件', audio.BGM_TRACKS.academic, 'academic.mp3');
+eq('sports（运动区）键指向同名文件', audio.BGM_TRACKS.sports, 'sports.mp3');
+eq('daily（生活区）键指向同名文件', audio.BGM_TRACKS.daily, 'daily.mp3');
+eq('scenery（风景）键指向同名文件', audio.BGM_TRACKS.scenery, 'scenery.mp3');
+eq('default（默认）键指向同名文件', audio.BGM_TRACKS.default, 'default.mp3');
+eq('exam/ending 未改', audio.BGM_TRACKS.exam + '/' + audio.BGM_TRACKS.ending, 'exam.mp3/ending.mp3');
+ok('闲置音频都在 unused 子目录里', ['autumn.mp3', 'spring.mp3', 'summer.mp3', 'winter.mp3', 'Hollidays.mp3'].every((f) => fs.existsSync('assets/audio/bgm/unused/' + f)));
+ok('bgm 根目录只剩在用曲目', fs.readdirSync('assets/audio/bgm').filter((f) => f.endsWith('.mp3')).sort().join(',') === ['academic', 'daily', 'default', 'ending', 'exam', 'scenery', 'sports', 'title'].map((n) => n + '.mp3').sort().join(','));
 ok('每个地点都配了合法 bgm 键', locations.list.every((l) => Object.prototype.hasOwnProperty.call(audio.BGM_TRACKS, l.bgm)));
 ok('bgm 指向的文件都存在', locations.list.every((l) => fs.existsSync('assets/audio/bgm/' + audio.BGM_TRACKS[l.bgm])));
+
+// 15) 单曲音量系数：运动区（sports）压低，其他曲不受影响
+{
+  const g = createAudio({ Audio: FakeAudio });
+  g.apply({ bgmVolume: 50, sfxVolume: 70, muted: false });
+  const i0 = made.length;
+  g.playBgm('sports');
+  eq('运动区曲音量 = 50% × 0.6', Math.round(made[i0].volume * 100) / 100, 0.3);
+  g.setBgmVolume(100);
+  eq('调总音量后仍保留单曲系数', Math.round(made[i0].volume * 100) / 100, 0.6);
+  const i1 = made.length;
+  g.playBgm('scenery');
+  eq('其他曲不受系数影响', Math.round(made[i1].volume * 100) / 100, 1);
+  eq('BGM_GAIN 只配了 sports', Object.keys(BGM_GAIN).join(','), 'sports');
+}
 
 console.log(rows.join('\n'));
 console.log('\n总计 ' + (pass + fail) + ' 项，PASS ' + pass + '，FAIL ' + fail);

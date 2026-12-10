@@ -230,13 +230,32 @@ function bgmForState(st, cfg) {
     app.showEnding(endingPayloadOf(mainId, subs));
   }
 
-  /** 已有结局的存档/重复推进：优先用引擎重算，拿不到就退回 state.endingId */
+  /**
+   * 已有结局的存档/重复推进：
+   * - state.endingId 已被人为定死（例如学识归零退学）时以它为准，不能再按属性重算，
+   *   否则退学会被「养生达人」「学术之星」这类属性结局盖掉；
+   * - 未定死时才让引擎重算。
+   */
   function judgedEndingOf(s) {
-    const fallback = { endingId: (s && s.endingId) || null, subEndings: [] };
+    const pinned = (s && s.endingId) || null;
+    const fallback = { endingId: pinned, subEndings: [] };
     if (!s || typeof eng.getEnding !== 'function') return fallback;
     try {
       const r = eng.getEnding(s, config);
-      return { endingId: (r && r.endingId) || fallback.endingId, subEndings: (r && r.subEndings) || [] };
+      // 学识归零 = 退学：旧存档里即便写死过别的结局，也以退学结局为准
+      const dropout = config && config.balance && config.balance.dropout;
+      let zeroed = false;
+      if (dropout) {
+        const attr = dropout.attribute || 'knowledge';
+        const value = Number(s.player && s.player.attributes ? s.player.attributes[attr] : NaN);
+        const atMost = Number.isFinite(Number(dropout.atMost)) ? Number(dropout.atMost) : 0;
+        zeroed = Number.isFinite(value) && value <= atMost;
+      }
+      const dropoutId = (dropout && dropout.endingId) || 'ending_warning';
+      return {
+        endingId: zeroed ? dropoutId : (pinned || (r && r.endingId) || null),
+        subEndings: (r && r.subEndings) || [],
+      };
     } catch (_) {
       return fallback;
     }
@@ -566,10 +585,8 @@ function bgmForState(st, cfg) {
           app.showExam(settlement, done);
         } else {
           toast(
-            `学期 ${settlement.semester} 结算：总绩点 ${settlement.totalGpa}`
-            + `，累计挂科 ${settlement.failedCourses} 门`
-            + (settlement.warning ? '（已触发学业警告）' : ''),
-            settlement.warning ? 'danger' : 'info'
+            `学期 ${settlement.semester} 结算：总绩点 ${settlement.totalGpa}`,
+            'info'
           );
           done();
         }
@@ -780,7 +797,7 @@ function bgmForState(st, cfg) {
     hasSave = false;
     writeRoute('title');
     if (app.mount) app.mount(rootEl, { hasSave: false });
-    audio.playBgm('theme');
+    audio.playBgm('title');
   }
 
   // ---------------- 回调：校园地图 ----------------
@@ -860,7 +877,7 @@ function bgmForState(st, cfg) {
     resetModals();
     writeRoute('title');   // 主动回主页：刷新后也留在主页
     if (app.mount) app.mount(rootEl, { hasSave });
-    audio.playBgm('theme');
+    audio.playBgm('title');
   }
 
   const callbacks = {
@@ -921,7 +938,7 @@ function bgmForState(st, cfg) {
     const r = await storage.loadGame();
     hasSave = r.ok;
     app.mount(rootEl, { hasSave });
-    audio.playBgm('theme');
+    audio.playBgm('title');
     mountDevPanel();
     // 刷新页面后停在原画面：有存档 + 上次不是主动回主页 → 直接续玩（含未结算事件的弹窗恢复）
     if (hasSave && autoResume && readRoute() !== 'title') {

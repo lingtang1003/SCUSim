@@ -2217,7 +2217,7 @@ export function createApp(ctx) {
         h('span', { class: 'vn-score__sem' }, [(sub && sub.name) || '科目']),
         h('span', { class: 'vn-score__val' }, [Number.isFinite(score) ? score + ' 分' : '—']),
         Number.isFinite(gpa) ? h('span', { class: 'vn-score__gpa' }, ['绩点 ' + gpa.toFixed(2)]) : null,
-        sub && sub.passed === false ? h('span', { class: 'vn-score__fail' }, ['挂科']) : null,
+        null,
       ]);
     });
 
@@ -2233,12 +2233,8 @@ export function createApp(ctx) {
       h('div', { class: 'vn-profile__meta vn-profile__meta--4' }, [
         infoCell('学期绩点', Number.isFinite(Number(s.semesterGpa)) ? Number(s.semesterGpa).toFixed(2) : '—'),
         infoCell('总绩点', Number.isFinite(Number(s.totalGpa)) ? Number(s.totalGpa).toFixed(2) : '—'),
-        infoCell('本学期挂科', (Number(s.failedThisSemester) || 0) + ' 门'),
-        infoCell('累计挂科', (Number(s.failedCourses) || 0) + ' 门'),
+        infoCell('考试科目', subjects.length + ' 门'),
       ]),
-      s.warning
-        ? h('div', { class: 'vn-exam__warn' }, ['已触发学业警示：累计挂科达到阈值'])
-        : null,
     ];
 
     const node = h('div', { class: 'vn-modal-scrim' }, [
@@ -2669,6 +2665,9 @@ export function createApp(ctx) {
       : null;
     const gpa = Number(academics.totalGpa);
     const failed = Number(academics.failedCourses) || 0;
+    const subjectCount = records.reduce(
+      (n, rec) => n + (rec && Array.isArray(rec.subjects) ? rec.subjects.length : 0), 0
+    );
 
     // 逐学期成绩清单：新结构取每学期 subjects 的均分与绩点，旧存档取 semesterScores 单项
     const semesterList = [];
@@ -2749,7 +2748,7 @@ export function createApp(ctx) {
         cell('行动点', (state.actionPoints || 0) + ' / ' + apMax),
         cell('目前总绩点', Number.isFinite(gpa) && gpa > 0 ? gpa.toFixed(2) : '—'),
         cell('目前考试均分', avg == null ? '尚未考试' : avg),
-        cell('挂科', failed + ' 门'),
+        cell('考试科目', subjectCount + ' 门'),
       ]),
       h('div', { class: 'vn-score' }, [
         // 还没有期末成绩时渲染成静态标题：既不会点到一个不存在的列表，也不留「点了没反应」的按钮
@@ -2781,14 +2780,14 @@ export function createApp(ctx) {
               // 逐科成绩容器（默认收起；点学期行展开）
               const subsEl = h('div', { class: 'vn-score__subs' }, it.subjects.length
                 ? it.subjects.map((sub) => h('div', {
-                    class: 'vn-score__row vn-score__row--sub' + (sub.passed ? '' : ' is-fail'),
+                    class: 'vn-score__row vn-score__row--sub',
                   }, [
                     h('span', { class: 'vn-score__subname' }, [sub.name]),
                     h('span', { class: 'vn-score__val' }, [Number.isFinite(sub.score) ? sub.score + ' 分' : '—']),
                     Number.isFinite(sub.gpa)
                       ? h('span', { class: 'vn-score__gpa' }, ['绩点 ' + sub.gpa.toFixed(2)])
                       : null,
-                    sub.passed ? null : h('span', { class: 'vn-score__fail' }, ['挂科']),
+                    null,
                   ]))
                 : [h('p', { class: 'vn-score__empty' }, ['这学期没有逐科记录。'])]);
 

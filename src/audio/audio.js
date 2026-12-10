@@ -9,15 +9,15 @@
  *    在首次用户手势（pointerdown / keydown）时补播，绕开去重重新播放当前该响的那首。
  *  - 页面最小化/切后台（visibilitychange）时暂停 BGM，回到前台再恢复。
  *
- * 资源约定（把文件按下面的名字放进对应目录即可自动生效）：
- *   assets/audio/bgm/theme.mp3     标题页
- *   assets/audio/bgm/campus.mp3    教学楼 / 文科楼 / 图书馆
- *   assets/audio/bgm/spring.mp3    体育场 / 体育馆
- *   assets/audio/bgm/summer.mp3    校门 / 食堂 / 社团活动中心
- *   assets/audio/bgm/autumn.mp3    不高山 / 长桥
- *   assets/audio/bgm/winter.mp3    默认曲（没有其他音乐对应时）
- *   assets/audio/bgm/exam.mp3      学期结算
- *   assets/audio/bgm/ending.mp3    结局
+ * 资源约定（把文件按下面的名字放进对应目录即可自动生效；文件名含空格也可以）：
+ *   assets/audio/bgm/title.mp3       标题页
+ *   assets/audio/bgm/academic.mp3    教学楼 / 文科楼 / 图书馆
+ *   assets/audio/bgm/sports.mp3      体育场 / 体育馆
+ *   assets/audio/bgm/daily.mp3       校门 / 食堂 / 社团活动中心
+ *   assets/audio/bgm/scenery.mp3     不高山 / 长桥
+ *   assets/audio/bgm/default.mp3     默认曲（没有其他音乐对应时）
+ *   assets/audio/bgm/exam.mp3        学期结算
+ *   assets/audio/bgm/ending.mp3      结局
  *   assets/audio/sfx/click.wav     按钮、选项卡
  *   assets/audio/sfx/choice.wav    确认选项
  *   assets/audio/sfx/toast.wav     提示音
@@ -34,20 +34,26 @@ const SFX_DIR = 'assets/audio/sfx/';
 
 /** 逻辑音轨名 → 文件名。想换曲子只改这里。 */
 /* 局内 BGM 按【地点】切换：映射写在 config/locations.json 每个地点的 bgm 字段，
-   由 bgmForLocation() 解析；没配 bgm 的地点一律落到 DEFAULT_BGM。 */
+   由 bgmForLocation() 解析；没配 bgm 的地点一律落到 DEFAULT_BGM。
+   文件名与键同名，一一对应，改曲子只需换文件或改这一行。 */
 const BGM_TRACKS = {
-  theme: 'theme.mp3',      // 标题页 / 创建角色
-  campus: 'campus.mp3',    // 教学楼 / 文科楼 / 图书馆
-  spring: 'spring.mp3',    // 体育场 / 体育馆
-  summer: 'summer.mp3',    // 校门 / 食堂 / 社团活动中心
-  autumn: 'autumn.mp3',    // 不高山 / 长桥
-  winter: 'winter.mp3',    // 默认（没有其他音乐对应时）
-  exam: 'exam.mp3',        // 学期结算 / 期末
-  ending: 'ending.mp3',    // 结局
+  title: 'title.mp3',          // 标题页 / 创建角色
+  academic: 'academic.mp3',    // 教学楼 / 文科楼 / 图书馆（教学区）
+  sports: 'sports.mp3',        // 体育场 / 体育馆（运动区）
+  daily: 'daily.mp3',          // 校门 / 食堂 / 社团活动中心（生活区）
+  scenery: 'scenery.mp3',      // 不高山 / 长桥（校园风景）
+  default: 'default.mp3',      // 默认（没有其他音乐对应时）
+  exam: 'exam.mp3',            // 学期结算 / 期末
+  ending: 'ending.mp3',        // 结局
 };
 
 /** 没有匹配到地点音乐时用这首。 */
-export const DEFAULT_BGM = 'winter';
+export const DEFAULT_BGM = 'default';
+
+/** 单曲音量系数（乘在 BGM 总音量上），用来压低偏响的曲子；未列出的按 1 处理。 */
+export const BGM_GAIN = {
+  sports: 0.6,   // 运动区曲，原曲偏响，压到六成
+};
 
 /**
  * 地点 → BGM 键。查 config/locations.json 的 list[].bgm，找不到或写错就回 DEFAULT_BGM。
@@ -108,6 +114,7 @@ export function createAudio(ctx) {
   let unlockBound = false;  // 是否已挂首次手势补播监听
   let onUnlockGesture = null;
   let pausedByHidden = false; // 是否因页面最小化/切后台而暂停（只在恢复时据此恢复）
+  let bgmGain = 1;          // 当前这首曲子的音量系数（见 BGM_GAIN）
 
   function canPlay() {
     return !!AudioCtor && (muted ? false : true);
@@ -121,7 +128,9 @@ export function createAudio(ctx) {
   function makeEl(src, loop, volume) {
     if (!AudioCtor) return null;
     try {
-      const el = new AudioCtor(src);
+      // 文件名里可能带空格（历史文件留下过），URL 里要编码成 %20，
+      // 否则部分浏览器/静态服务器会 404。现在的曲名已无空格，这里只是兜底。
+      const el = new AudioCtor(encodeURI(src));
       el.loop = !!loop;
       el.volume = volume;
       el.preload = 'auto';
@@ -145,7 +154,7 @@ export function createAudio(ctx) {
       if (!pendingUnlock) return;
       pendingUnlock = false;
       // 强制重建并播放：同名曲子会被 playBgm 的去重挡掉，这里必须 force
-      const key = desiredBgm || bgmName || 'theme';
+      const key = desiredBgm || bgmName || 'title';
       startBgm(key, true);
     };
     doc.addEventListener('pointerdown', onUnlockGesture, true);
@@ -184,7 +193,8 @@ export function createAudio(ctx) {
     if (!force && bgmName === key && bgmEl) return;
     stopBgm();
     bgmName = key;
-    bgmEl = makeEl(BGM_DIR + BGM_TRACKS[key], true, effective('bgm'));
+    bgmGain = BGM_GAIN[key] != null ? BGM_GAIN[key] : 1;
+    bgmEl = makeEl(BGM_DIR + BGM_TRACKS[key], true, effective('bgm') * bgmGain);
     if (!bgmEl) return;
     const el = bgmEl;
     // 页面在后台时切曲：建好元素但先不响，等回到前台再恢复
@@ -246,7 +256,7 @@ export function createAudio(ctx) {
   /** 0–100 的整数，外部（设置面板）直接用这个单位。 */
   function setBgmVolume(percent) {
     bgmVolume = clamp01(Number(percent) / 100, DEFAULT_VOLUME.bgm);
-    if (bgmEl) bgmEl.volume = effective('bgm');
+    if (bgmEl) bgmEl.volume = effective('bgm') * bgmGain;
     return Math.round(bgmVolume * 100);
   }
 
@@ -257,7 +267,7 @@ export function createAudio(ctx) {
 
   function setMuted(on) {
     muted = !!on;
-    if (bgmEl) bgmEl.volume = effective('bgm');
+    if (bgmEl) bgmEl.volume = effective('bgm') * bgmGain;
     if (!muted) {
       try {
         if (bgmEl && bgmEl.paused) {
@@ -287,7 +297,7 @@ export function createAudio(ctx) {
     if (s.bgmVolume !== undefined) bgmVolume = clamp01(Number(s.bgmVolume) / 100, DEFAULT_VOLUME.bgm);
     if (s.sfxVolume !== undefined) sfxVolume = clamp01(Number(s.sfxVolume) / 100, DEFAULT_VOLUME.sfx);
     if (s.muted !== undefined) muted = !!s.muted;
-    if (bgmEl) bgmEl.volume = effective('bgm');
+    if (bgmEl) bgmEl.volume = effective('bgm') * bgmGain;
     return getState();
   }
 

@@ -265,8 +265,9 @@ app.render(state, {});
   check('G: 结算弹窗逐科一行（2 门）', rows.length === 2, String(rows.length));
   const text = String(rootEl.textContent);
   check('G: 显示科目名与分数', text.includes('数据结构与算法分析') && text.includes('88 分'), text.slice(0, 120));
-  check('G: 显示学期绩点 / 总绩点 / 挂科数',
-    text.includes('学期绩点') && text.includes('3.11') && text.includes('本学期挂科'), text.slice(0, 200));
+  check('G: 显示学期绩点 / 总绩点 / 考试科目（不设挂科线）',
+    text.includes('学期绩点') && text.includes('3.11') && text.includes('考试科目')
+      && !text.includes('挂科'), text.slice(0, 200));
   app.closeOverlay();
 }
 
