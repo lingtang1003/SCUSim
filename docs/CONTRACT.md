@@ -277,7 +277,6 @@ W1 新增（可选，C 的弹窗队列用）：`onModalClosed()` —— UI 关�
 | B | `academy.runFinalExam(state, config, rng)` / `gradePoint(score, config)` / `checkWarning(state, config)` / `judgeThesis(state, config)` | W1 |
 | B | `eventManager.computeWeight` / `rollEvent` / `availableOptions` / `buildPending(event, state, config)` / `resolveEvent` | W2 |
 | C | `app.showExam(settlement, done?)` / `app.showEvent(ev, done?)` / `app.showToast(msg, kind)`（已有）/ `app.setAppearance(id)`（已有）/ `app.showBacklog()`（已有） | W1–W2：`showExam` 与 `onModalClosed` 待交付；其余已在现网 UI 中可用 |
-| C | `app.closeOverlay()`（关最上层：有面板先关面板，否则连事件一起关）/ `app.closeAllOverlays()`（事件 + 面板一次清空） | 2026-12 起语义：**事件弹层期间打开面板不拆事件层**，`closePanel()` 内部使用；`mountOverlay(node, onClose, dismissible, { event: true })` 表示事件层 |
 | D | `loadConfig` 并行 / `validateConfigs` v2 / `storage` IndexedDB + `migrateSave` | W1–W4 |
 
 > 兼容策略：A 在 engine 内做了**过渡适配**（见 §9），B 的 v2 函数一旦出现即自动优先使用，旧实现自动降级；B 合并后 A 删除适配层。

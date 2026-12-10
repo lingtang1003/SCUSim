@@ -90,8 +90,7 @@
   --z-hud: 30;
   --z-choice: 20;
   --z-dialogue: 25;
-  --z-event: 60;      /* 事件弹层：挂在 .vn-stage 内，HUD 压它一级 */
-  --z-overlay: 100;   /* 面板（存档 / 关系 / 回放 / 菜单 / 设置）：永远在事件层之上 */
+  --z-overlay: 100;
   --z-toast: 200;
 
   /* 兼容旧基座（styleguide / 早期类名）：全部映射到红白黑，绝不再出蓝 */
@@ -1635,7 +1634,7 @@ a:hover {
 .vn-event {
   position: fixed;
   inset: 0;
-  z-index: var(--z-event);
+  z-index: var(--z-overlay);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1647,14 +1646,6 @@ a:hover {
 .vn-stage.is-event .vn-hud__name {
   opacity: 0;
   transition: opacity 200ms var(--ease);
-}
-
-/*
- * 事件弹层期间 HUD 仍然可用（存档 / 关系 / 回放 / 菜单 / 地点切换）：
- * 事件层挂进 .vn-stage，HUD 的层级压它一级，遮罩只盖住场景与行动区。
- */
-.vn-stage.is-event .vn-hud {
-  z-index: calc(var(--z-event) + 10);
 }
 
 .vn-event__scrim {

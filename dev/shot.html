@@ -22,11 +22,6 @@
       dev/shot.html?scene=event&char=linyu&click=1&dev=1  台词播完、选项出现
       dev/shot.html?scene=result&char=linyu&dev=1 事件结算（好感标签）
       dev/shot.html?scene=relations&char=linyu&dev=1 关系面板
-      dev/shot.html?scene=panel&char=linyu&dev=1 事件选择中打开关系面板
-      dev/shot.html?scene=panel-save&char=linyu&dev=1 事件选择中打开存档位
-      dev/shot.html?scene=panel-menu&char=linyu&dev=1 事件选择中打开菜单抽屉
-      dev/shot.html?scene=panelclose&char=linyu&dev=1 打开面板再关闭，验证回到同一事件
-      dev/shot.html?scene=saveclick&char=linyu&dev=1 事件选择中点 HUD 💾 存档
   -->
   <script type="module">
     const params = new URLSearchParams(location.search);
@@ -83,42 +78,6 @@
         if (scene === 'relations') {
           api.app.showRelations();
           await sleep(400);
-        }
-        // 事件选择进行中打开面板（验证「选事件时面板不锁」）
-        if (scene === 'panel') {
-          api.app.showRelations();
-          await sleep(500);
-        }
-        if (scene === 'panel-save') {
-          api.app.showSlots('save', [{ slot: 0, turn: api.state.turn, savedAt: Date.now() }]);
-          await sleep(500);
-        }
-        if (scene === 'panel-menu') {
-          api.app.openMenu();
-          await sleep(500);
-        }
-        // 事件进行中点 HUD 的 💾：应弹出「进度已保存」，且事件弹层还在
-        if (scene === 'saveclick') {
-          const btn = document.querySelector('.vn-icon--save');
-          if (btn) btn.click();
-          await sleep(800);
-          const saved = String(document.body.innerText || '').includes('进度已保存');
-          const eventAlive = !!document.querySelector('.vn-event');
-          document.title = 'SAVECHECK:' + (saved ? '1' : '0') + ':EV' + (eventAlive ? '1' : '0');
-        }
-        // 事件进行中打开关系面板 → 点「关闭」→ 应回到同一事件
-        if (scene === 'panelclose') {
-          api.app.showRelations();
-          await sleep(500);
-          const before = !!document.querySelector('.vn-modal-scrim');
-          const closeBtn = document.querySelector('.vn-modal__foot button');
-          if (closeBtn) closeBtn.click();
-          await sleep(500);
-          const after = !document.querySelector('.vn-modal-scrim');
-          const eventAlive = !!document.querySelector('.vn-event');
-          const hudSave = !!document.querySelector('.vn-icon--save');
-          document.title = 'PANEL:' + (before ? '1' : '0') + (after ? '1' : '0')
-            + ':EV' + (eventAlive ? '1' : '0') + ':HUD' + (hudSave ? '1' : '0');
         }
       }
       document.documentElement.setAttribute('data-shot-ready', '1');

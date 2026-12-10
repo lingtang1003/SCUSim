@@ -198,9 +198,6 @@ export function createApp(ctx) {
   let overlayClose = null;
   let overlayStage = null;
   let overlayDismissible = true;
-  // 事件层单独记住：事件弹层期间打开面板（存档/关系/回放/菜单/设置）不拆事件层，
-  // 面板叠在事件之上，关掉面板回到事件继续选。事件层挂在 .vn-stage 内，HUD 才能压在它上面。
-  let eventEl = null;
   let lastState = null;
   // 场景指纹：用来判断这一帧要不要播放「场景切换」动效（不能每次操作都重放）
   let lastSceneSig = '';
@@ -278,47 +275,7 @@ export function createApp(ctx) {
     typeRaf = null;
   }
 
-  /** 从 DOM 上摘掉一层弹窗（parentNode 可能已被整体清空，做兜底） */
-  function detachNode(node) {
-    if (node && node.parentNode && typeof node.parentNode.removeChild === 'function') {
-      node.parentNode.removeChild(node);
-    }
-  }
-
-  function stageEl() {
-    return rootEl && typeof rootEl.querySelector === 'function'
-      ? rootEl.querySelector('.vn-stage')
-      : null;
-  }
-
-  /** 只关面板层（事件层保留）：面板之间互相切换时用，避免把玩家正在选的事件关掉。 */
-  function closePanel() {
-    if (overlayEl && overlayEl !== eventEl) {
-      detachNode(overlayEl);
-      overlayEl = eventEl;
-      overlayClose = null;
-      overlayDismissible = false;
-    }
-  }
-
-  /**
-   * 关闭最上层弹层。
-   * - 有面板叠在事件上：只关面板，事件层原样留着继续选；
-   * - 没有面板：连事件层一起关（等价于原来的行为）。
-   */
   function closeOverlay() {
-    if (overlayEl && overlayEl !== eventEl) {
-      detachNode(overlayEl);
-      overlayEl = eventEl;
-      overlayClose = null;
-      overlayDismissible = false;   // 事件层不能被 Esc / 点空白误关，否则事件选项就回不来了
-      return;
-    }
-    closeAllOverlays();
-  }
-
-  /** 一次关掉所有弹层（事件 + 面板），换局 / 重绘 / 回标题前用 */
-  function closeAllOverlays() {
     stopTypewriter();
     if (overlayClose) {
       try {
@@ -328,20 +285,22 @@ export function createApp(ctx) {
       }
     }
     overlayClose = null;
-    if (overlayEl && overlayEl !== eventEl) detachNode(overlayEl);
-    detachNode(eventEl);
-    overlayEl = null;
-    eventEl = null;
-    overlayDismissible = true;
     if (overlayStage && overlayStage.classList) {
       overlayStage.classList.remove('is-event');
       overlayStage = null;
     }
+    if (overlayEl && overlayEl.parentNode) {
+      overlayEl.parentNode.removeChild(overlayEl);
+    }
+    overlayEl = null;
   }
 
   /** 事件弹层期间，把舞台上的行动按钮压暗，避免两层选项互相干扰。 */
   function markStageEvent(on) {
-    const stage = stageEl();
+    if (!rootEl) return;
+    const stage = typeof rootEl.querySelector === 'function'
+      ? rootEl.querySelector('.vn-stage')
+      : null;
     if (!stage || !stage.classList) return;
     if (on) {
       stage.classList.add('is-event');
@@ -352,27 +311,13 @@ export function createApp(ctx) {
     }
   }
 
-  /**
-   * 挂一层弹窗。
-   * - opts.event = true：事件层，挂进 .vn-stage（HUD 的 z-index 才能压过它）；
-   * - 普通面板：挂在 rootEl 上、叠在事件层之上；只替换上一个面板，不动事件层。
-   */
-  function mountOverlay(node, onClose, dismissible, opts) {
-    const asEvent = !!(opts && opts.event);
-    if (asEvent) {
-      // 新事件顶掉旧事件层，避免两层事件叠在一起
-      if (eventEl && eventEl !== node) detachNode(eventEl);
-      eventEl = node;
-      overlayEl = node;
-      overlayClose = onClose || null;
-      overlayDismissible = dismissible !== false;
-      const stage = stageEl();
-      if (stage) stage.appendChild(node);
-      else if (rootEl) rootEl.appendChild(node);
-      return;
+  function mountOverlay(node, onClose, dismissible) {
+    // 同一时刻只保留一层弹窗：挂新的先移除旧的，避免「确认」后旧弹窗残留在 DOM 里关不掉
+    if (overlayEl && overlayEl.parentNode) {
+      overlayEl.parentNode.removeChild(overlayEl);
+      overlayEl = null;
+      overlayClose = null;
     }
-    // 面板：同一时刻只保留一层面板，但事件层保留在下面
-    if (overlayEl && overlayEl !== eventEl) detachNode(overlayEl);
     overlayEl = node;
     overlayClose = onClose || null;
     overlayDismissible = dismissible !== false;
@@ -1186,12 +1131,7 @@ export function createApp(ctx) {
 
   function render(state, view) {
     if (!state || !rootEl) return;
-    // 同一个 state 对象重绘时（例如事件期间改了设置面板），事件层要留在原地：
-    // 先把它摘下来，重绘完再挂回舞台，避免玩家选到一半事件弹窗消失。
-    const keepEvent = (eventEl && state === lastState && state.pendingEvent
-      && eventEl.__eventId === state.pendingEvent.eventId) ? eventEl : null;
-    if (keepEvent) detachNode(keepEvent);
-    closeAllOverlays();
+    closeOverlay();
     stopTypewriter();
     clearRoot();
     // state 换了个对象 = 新开一局 / 读档 / 导入存档（行动与推进都改同一个对象）
@@ -1244,18 +1184,6 @@ export function createApp(ctx) {
               : actionChoices(state, v.availability),
           ])
     );
-    // 事件层重新挂回舞台（面板已在上面关掉，玩家继续做选择）
-    if (keepEvent) {
-      const stage = stageEl();
-      if (stage) stage.appendChild(keepEvent);
-      else rootEl.appendChild(keepEvent);
-      eventEl = keepEvent;
-      overlayEl = keepEvent;
-      overlayClose = null;
-      overlayDismissible = false;
-      markStageEvent(true);
-      if (typeof keepEvent.__repaint === 'function') keepEvent.__repaint();
-    }
   }
 
   // ---------------- 标题页 ----------------
@@ -1351,7 +1279,7 @@ export function createApp(ctx) {
   }
 
   function renderTitle(hasSave) {
-    closeAllOverlays();
+    closeOverlay();
     stopTypewriter();
     clearSeasonTheme();
     clearRoot();
@@ -1391,8 +1319,6 @@ export function createApp(ctx) {
    */
   function pressAdvanceKey() {
     if (!rootEl) return false;
-    // 面板叠在事件上时，空格/回车只服务面板，不推进背后的事件台词
-    if (overlayEl && overlayEl !== eventEl) return false;
     const q = (sel) => (typeof rootEl.querySelector === 'function' ? rootEl.querySelector(sel) : null);
 
     // 1) 先推进对白：事件弹层的逐句台词 → 舞台上的结算/旁白对白
@@ -1928,7 +1854,7 @@ export function createApp(ctx) {
   }
 
   function renderCreation() {
-    closeAllOverlays();
+    closeOverlay();
     stopTypewriter();
     clearRoot();
     ui.appearanceId = creation.appearanceId;
@@ -2041,8 +1967,7 @@ export function createApp(ctx) {
   // ---------------- 弹层：事件（VN 台词逐段播放 + 选项） ----------------
   function showEvent(ev) {
     if (!ev || !rootEl) return;
-    // 新事件顶掉旧事件与任何面板：事件层只能有一层
-    closeAllOverlays();
+    closeOverlay();
     const def = findEventById(ev.eventId) || {};
     const title = def.name || ev.eventId || '事件';
     // 有 lines 就按台词段播放（旁白 / 角色台词交替），否则退回单段 text
@@ -2147,11 +2072,7 @@ export function createApp(ctx) {
       ]),
     ]);
     eventHintEl = hintEl;
-    // 事件层：记住 eventId 与「重绘后补画当前这段台词」的钩子。
-    // 选到一半打开存档/关系/回放/菜单时，事件层不拆，面板叠在上面。
-    node.__eventId = ev.eventId;
-    node.__repaint = () => paint(idx);
-    mountOverlay(node, null, false, { event: true });
+    mountOverlay(node, null, false);
     markStageEvent(true);
     paint(0);
     if (lines.length <= 1) revealChoices();
@@ -2160,8 +2081,7 @@ export function createApp(ctx) {
   // ---------------- 弹层：结局 ----------------
   function showEnding(e) {
     if (!e || !rootEl) return;
-    // 结局是终点：事件层与面板一起收掉
-    closeAllOverlays();
+    closeOverlay();
     const state = lastState || {};
     const attrs = (state.player && state.player.attributes) || {};
     const node = h('div', { class: 'vn-ending' }, [
@@ -2198,7 +2118,7 @@ export function createApp(ctx) {
   // ---------------- 弹层：学期结算 / 期末成绩（由协调层弹窗队列调用） ----------------
   function showExam(settlement, done) {
     if (!rootEl) return;
-    closePanel();
+    closeOverlay();
     const s = settlement || {};
     const subjects = Array.isArray(s.subjects) ? s.subjects : [];
     const finish = () => {
@@ -2277,7 +2197,7 @@ export function createApp(ctx) {
 
   function showGallery(g) {
     if (!rootEl) return;
-    closePanel();
+    closeOverlay();
     const unlocked = g && Array.isArray(g.unlocked) ? g.unlocked : [];
     const list = listOf('endings');
     const items = list.map((e) => {
@@ -2434,7 +2354,7 @@ export function createApp(ctx) {
       showToast('还没有配置地点', 'warning');
       return;
     }
-    closePanel();   // 页签切换会重开弹窗，先关掉旧的面板，事件层保留
+    closeOverlay();   // 页签切换会重开弹窗，先关掉旧的，避免叠层
     const st = lastState || {};
     const campus = activeCampus(st, preferTab);
     const hereList = list.filter((l) => !campus || !l.campus || l.campus === campus.id);
@@ -2484,7 +2404,7 @@ export function createApp(ctx) {
 
   function showSlots(mode, slots) {
     if (!rootEl) return;
-    closePanel();
+    closeOverlay();
     const isLoad = mode === 'load';
     const list = Array.isArray(slots) ? slots : [];
     // 存档位固定展示：自动存档 1 个 + 手动位 1~6（空位也要占位显示）
@@ -2572,7 +2492,7 @@ export function createApp(ctx) {
   // ---------------- 弹层：关系（人物卡 + 好感 + 剧情片段） ----------------
   function showRelations() {
     if (!rootEl) return;
-    closePanel();
+    closeOverlay();
     const state = lastState || {};
     const rels = (state.player && state.player.relations) || {};
     const seen = Array.isArray(state.eventHistory) ? state.eventHistory : [];
@@ -2634,7 +2554,7 @@ export function createApp(ctx) {
   // ---------------- 弹层：角色信息（点 HUD 姓名牌打开） ----------------
   function showProfile() {
     if (!rootEl || !lastState) return;
-    closePanel();
+    closeOverlay();
     const state = lastState;
     const player = state.player || {};
     const attrs = player.attributes || {};
@@ -2830,7 +2750,7 @@ export function createApp(ctx) {
 
   function showBacklog() {
     if (!rootEl) return;
-    closePanel();
+    closeOverlay();
     const lines = ui.history.slice(-80).reverse();
     const state = lastState || {};
     const logs = Array.isArray(state.log) ? state.log.slice(-12).reverse() : [];
@@ -2855,7 +2775,7 @@ export function createApp(ctx) {
 
   function showSettings(settings, onSave) {
     if (!rootEl) return;
-    closePanel();
+    closeOverlay();
     const s = settings || { seedDisplay: false, reduceMotion: false, lastSaveAt: 0 };
     let reduceMotion = !!s.reduceMotion;
     // ---- 声音（0–100）----
@@ -3124,7 +3044,6 @@ export function createApp(ctx) {
     showBacklog,
     openMenu,
     closeOverlay,
-    closeAllOverlays,
     startCreation,
     setAppearance(id) {
       ui.appearanceId = resolveAppearanceId(id);
