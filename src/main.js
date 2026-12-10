@@ -242,8 +242,18 @@ function bgmForState(st, cfg) {
     if (!s || typeof eng.getEnding !== 'function') return fallback;
     try {
       const r = eng.getEnding(s, config);
+      // 学识归零 = 退学：旧存档里即便写死过别的结局，也以退学结局为准
+      const dropout = config && config.balance && config.balance.dropout;
+      let zeroed = false;
+      if (dropout) {
+        const attr = dropout.attribute || 'knowledge';
+        const value = Number(s.player && s.player.attributes ? s.player.attributes[attr] : NaN);
+        const atMost = Number.isFinite(Number(dropout.atMost)) ? Number(dropout.atMost) : 0;
+        zeroed = Number.isFinite(value) && value <= atMost;
+      }
+      const dropoutId = (dropout && dropout.endingId) || 'ending_warning';
       return {
-        endingId: pinned || (r && r.endingId) || null,
+        endingId: zeroed ? dropoutId : (pinned || (r && r.endingId) || null),
         subEndings: (r && r.subEndings) || [],
       };
     } catch (_) {
