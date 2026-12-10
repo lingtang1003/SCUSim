@@ -230,13 +230,22 @@ function bgmForState(st, cfg) {
     app.showEnding(endingPayloadOf(mainId, subs));
   }
 
-  /** 已有结局的存档/重复推进：优先用引擎重算，拿不到就退回 state.endingId */
+  /**
+   * 已有结局的存档/重复推进：
+   * - state.endingId 已被人为定死（例如学识归零退学）时以它为准，不能再按属性重算，
+   *   否则退学会被「养生达人」「学术之星」这类属性结局盖掉；
+   * - 未定死时才让引擎重算。
+   */
   function judgedEndingOf(s) {
-    const fallback = { endingId: (s && s.endingId) || null, subEndings: [] };
+    const pinned = (s && s.endingId) || null;
+    const fallback = { endingId: pinned, subEndings: [] };
     if (!s || typeof eng.getEnding !== 'function') return fallback;
     try {
       const r = eng.getEnding(s, config);
-      return { endingId: (r && r.endingId) || fallback.endingId, subEndings: (r && r.subEndings) || [] };
+      return {
+        endingId: pinned || (r && r.endingId) || null,
+        subEndings: (r && r.subEndings) || [],
+      };
     } catch (_) {
       return fallback;
     }
