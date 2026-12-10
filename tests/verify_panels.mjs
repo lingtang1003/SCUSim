@@ -304,6 +304,67 @@ app.render(state, {});
   check('I: 导入损坏文件 → 失败且给出原因', bad.ok === false && !!bad.reason, String(bad.reason));
 }
 
+// ---------------------------------------------------------------------------
+// J) 事件选择期间不锁面板：事件层保留，存档 / 关系 / 菜单可以叠在上面
+//    （需求：选事件时仍能存档、点 HUD 面板，选完接着选）
+// ---------------------------------------------------------------------------
+{
+  const ev = ((config.events && config.events.random) || [])[0];
+  const s = JSON.parse(JSON.stringify(state));
+  s.pendingEvent = { eventId: ev.id, options: (ev.options || []).map((o) => ({ id: o.id, label: o.label })) };
+  s.pendingEvent.options = s.pendingEvent.options.length
+    ? s.pendingEvent.options
+    : [{ id: 'ok', label: '知道了' }];
+  app.render(s, {});
+  app.showEvent(s.pendingEvent);
+  const evNodes = () => rootEl.querySelectorAll('.vn-event');
+  check('J: 事件弹层出现', evNodes().length === 1, String(evNodes().length));
+
+  const evNode = evNodes()[0];
+  const stage = rootEl.querySelector('.vn-stage');
+  check('J: 事件层挂在舞台内（HUD 才能压在它上面）', !!stage && evNode.parentNode === stage);
+
+  // 打开关系面板：事件层不能被拆掉
+  app.showRelations();
+  check('J: 打开关系面板后事件层仍在', evNodes().length === 1, String(evNodes().length));
+  const relPanel = rootEl.querySelector('.vn-modal-scrim');
+  check('J: 关系面板挂在 rootEl 上（盖在事件层之上）',
+    !!relPanel && relPanel.parentNode === rootEl
+    && evNodes()[0].parentNode === stage
+    && rootEl.children.indexOf(evNodes()[0]) === -1, String(relPanel && relPanel.className));
+
+  // 关掉面板 → 回到事件，事件层还是同一个节点
+  app.closeOverlay();
+  check('J: 关闭面板后事件层原样保留', evNodes().length === 1 && evNodes()[0] === evNode);
+  check('J: 关闭面板后舞台仍是事件态', !!stage && stage.classList.contains('is-event'));
+
+  // 事件期间存档：面板照常打开，事件不丢
+  app.showSlots('save', []);
+  check('J: 事件期间能打开存档位面板', rootEl.querySelectorAll('.vn-slot').length >= 1
+    || String(rootEl.textContent).includes('存档'), '没有存档位内容');
+  check('J: 存档位面板打开时事件层仍在', evNodes().length === 1);
+  app.closeOverlay();
+
+  // 菜单抽屉同理
+  app.openMenu();
+  check('J: 事件期间能打开菜单抽屉', rootEl.querySelectorAll('.vn-menu-btn').length >= 3);
+  check('J: 菜单打开时事件层仍在', evNodes().length === 1 && evNodes()[0] === evNode);
+  app.closeOverlay();
+  check('J: 关掉菜单后回到同一事件层', evNodes().length === 1 && evNodes()[0] === evNode);
+
+  // 事件期间点 HUD 的 💾：直接存档，事件不关
+  calls.length = 0;
+  const saveBtn = rootEl.querySelector('.vn-icon--save');
+  check('J: 事件期间 HUD 上有存档按钮', !!saveBtn);
+  if (saveBtn) fire(saveBtn, 'click');
+  check('J: 事件期间点存档 → 触发 onSave', calls.includes('save'), JSON.stringify(calls));
+  check('J: 存档后事件层仍在（存档不打断选择）', evNodes().length === 1 && evNodes()[0] === evNode);
+
+  // 事件层不能被 Esc / 点空白误关（关闭钩子为 null，且不可 dismiss）
+  app.closeOverlay();
+  check('J: 显式 closeOverlay 才关闭事件层', evNodes().length === 0, String(evNodes().length));
+}
+
 console.log(`\n总计 ${pass + failures.length} 项，PASS ${pass}，FAIL ${failures.length}`);
 if (failures.length) console.error('失败用例: ' + failures.join(' | '));
 process.exit(failures.length === 0 ? 0 : 1);

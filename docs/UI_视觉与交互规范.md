@@ -1,4 +1,4 @@
-﻿# SCUSim · UI 视觉与交互规范（视觉小说形态）
+# SCUSim · UI 视觉与交互规范（视觉小说形态）
 
 > 对应代码：`src/ui/ui.js`（表现层） + `css/style.css`（皮肤）
 > 归属：C · 表现层。红线不变：**UI 零 import、只读 state、状态变更只经 callbacks**。
@@ -43,7 +43,16 @@
 .vn-hud           顶栏：回合 / 学期 / 行动点 …… 场景名 / 💾 📖 ☰
 .vn-choices       底部上方的行动条（AP=0 时只剩红色「进入下一周」）
 .vn-dialogue      底部对话框：说话人牌 + 正文 + 效果 chips + ▼
+.vn-event         事件弹层（挂在 .vn-stage 内，z-index 60）
 ```
+
+**事件弹层期间不锁面板**：`.vn-event` 挂在 `.vn-stage` 里，HUD 的 `z-index` 比它高一级
+（`.vn-stage.is-event .vn-hud { z-index: calc(var(--z-event) + 10) }`），所以选事件时
+💾 存档、💗 关系、📖 回放、☰ 菜单、地点胶囊都还能点；面板（`--z-overlay: 100`，挂在 rootEl）
+叠在事件层之上，关掉面板回到同一事件继续选，事件层不会被拆掉。
+事件本身不可 `Esc` 关闭（`overlayDismissible = false`），只能靠选项结算或读档离开。
+
+> 实现：`src/ui/ui.js` 的 `mountOverlay(..., { event: true })` 与 `closePanel()` / `closeAllOverlays()`。
 
 **选项条布局**：6 个基础行动固定 **2 列 × 3 行**（`.vn-choices` 用 grid，整体居中偏右，给左侧立绘让位；
 `left: 57%`）。AP 用尽时红色「进入下一周」跨两列（`grid-column: 1 / -1`）。
