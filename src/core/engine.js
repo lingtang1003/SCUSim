@@ -181,12 +181,12 @@ function applyStudyPenalty(state, action, config, rng, healthBefore) {
   }
 }
 
-/** 期末考试（4 门 + 绩点 + 警告 + 学习计数重置）：返回给 UI 的 settlement。 */
+/** 期末考试（4 门 + 绩点 + 学习计数重置）：返回给 UI 的 settlement。 */
 function finishExam(state, config, rng, semester) {
   const exam = (typeof academy.runFinalExam === 'function')
     ? academy.runFinalExam(state, config, rng)
     : { ok: false, subjects: [], semesterGpa: 0, totalGpa: 0, failedThisSemester: 0 };
-  if (typeof academy.checkWarning === 'function') academy.checkWarning(state, config);
+  // 单科成绩最低 60 分、本系统不设挂科线：不再触发学业警告（保留 academy.checkWarning 以兼容旧存档）
   if (state.academics.studyActions > 0) {
     state.academics.studyActionsBySemester = Number(state.academics.studyActions) || 0;
   }

@@ -566,10 +566,8 @@ function bgmForState(st, cfg) {
           app.showExam(settlement, done);
         } else {
           toast(
-            `学期 ${settlement.semester} 结算：总绩点 ${settlement.totalGpa}`
-            + `，累计挂科 ${settlement.failedCourses} 门`
-            + (settlement.warning ? '（已触发学业警告）' : ''),
-            settlement.warning ? 'danger' : 'info'
+            `学期 ${settlement.semester} 结算：总绩点 ${settlement.totalGpa}`,
+            'info'
           );
           done();
         }
